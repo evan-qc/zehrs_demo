@@ -44,7 +44,8 @@
   .drawer-overlay { transition: opacity .25s ease; }
   .col-drop { background: rgba(76,140,74,.10) !important; border-color: rgba(76,140,74,.55) !important; }
   .dragging { opacity: .45; transform: rotate(1deg); }
-  .chip-on { background: #1F4D2B; color: #fff; border-color: #1F4D2B; }
+  .chip.chip-on { background: #1F4D2B !important; color: #fff !important; border-color: #1F4D2B !important; box-shadow: 0 1px 2px rgba(30,36,32,.15); }
+  .chip.chip-on::before { content: '✓ '; font-weight: 700; }
   input[type=date]::-webkit-calendar-picker-indicator { opacity: .6; cursor: pointer; }
   [x-cloak] { display: none; }
 </style>
