@@ -1,0 +1,1282 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Zehr's Lead Pipeline · Demo</title>
+<meta name="description" content="Demo: every landscaping lead in one place, routed to the right estimator, with a nudge before anything goes cold.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231F4D2B'/%3E%3Cpath d='M9 22c0-8 6-13 14-13 0 8-5 14-13 14' fill='%234C8C4A'/%3E%3Cpath d='M9 23l9-9' stroke='%23FAF7F0' stroke-width='1.6' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<script src="https://cdn.tailwindcss.com"></script>
+<script>
+  tailwind.config = {
+    theme: {
+      extend: {
+        colors: { forest: '#1F4D2B', leaf: '#4C8C4A', cream: '#FAF7F0', clay: '#C8693E', ink: '#1E2420', sand: '#EFE9DC' },
+        fontFamily: { sans: ['Inter', 'ui-sans-serif', 'system-ui', '-apple-system', 'Segoe UI', 'Roboto', 'Helvetica Neue', 'Arial', 'sans-serif'] },
+        boxShadow: {
+          soft: '0 1px 2px rgba(30,36,32,.04), 0 4px 14px rgba(30,36,32,.06)',
+          lift: '0 2px 4px rgba(30,36,32,.06), 0 12px 28px rgba(30,36,32,.12)'
+        }
+      }
+    }
+  };
+</script>
+<style>
+  html { -webkit-text-size-adjust: 100%; }
+  body { background: #FAF7F0; }
+  .scroll-thin::-webkit-scrollbar { height: 8px; width: 8px; }
+  .scroll-thin::-webkit-scrollbar-thumb { background: rgba(30,36,32,.15); border-radius: 8px; }
+  .scroll-thin::-webkit-scrollbar-track { background: transparent; }
+  @keyframes pulseRing {
+    0% { box-shadow: 0 0 0 0 rgba(76,140,74,.55), 0 4px 14px rgba(30,36,32,.06); }
+    70% { box-shadow: 0 0 0 10px rgba(76,140,74,0), 0 4px 14px rgba(30,36,32,.06); }
+    100% { box-shadow: 0 0 0 0 rgba(76,140,74,0), 0 4px 14px rgba(30,36,32,.06); }
+  }
+  .pulse-new { animation: pulseRing 1s ease-out 3; outline: 2px solid #4C8C4A; outline-offset: 1px; background: #F1F8EF !important; }
+  @keyframes dotPing { 0%{transform:scale(1);opacity:.8} 80%,100%{transform:scale(2.4);opacity:0} }
+  .dot-ping { animation: dotPing 1.4s cubic-bezier(0,0,.2,1) infinite; }
+  @keyframes toastIn { from { transform: translateY(12px); opacity: 0; } to { transform: none; opacity: 1; } }
+  .toast-in { animation: toastIn .25s ease-out; }
+  .drawer-panel { transition: transform .28s cubic-bezier(.2,.8,.2,1); }
+  .drawer-overlay { transition: opacity .25s ease; }
+  .col-drop { background: rgba(76,140,74,.10) !important; border-color: rgba(76,140,74,.55) !important; }
+  .dragging { opacity: .45; transform: rotate(1deg); }
+  .chip-on { background: #1F4D2B; color: #fff; border-color: #1F4D2B; }
+  input[type=date]::-webkit-calendar-picker-indicator { opacity: .6; cursor: pointer; }
+  [x-cloak] { display: none; }
+</style>
+</head>
+<body class="bg-cream text-ink font-sans antialiased">
+<div id="app" class="min-h-screen flex flex-col">
+  <header class="sticky top-0 z-30 bg-cream/90 backdrop-blur border-b border-ink/10">
+    <div class="max-w-[1600px] mx-auto px-4 sm:px-6 h-auto md:h-16 py-3 md:py-0 flex flex-col md:flex-row md:items-center justify-between gap-3">
+      <a href="#/board" class="flex items-center gap-3 min-w-0">
+        <span class="shrink-0 w-9 h-9 rounded-xl bg-forest grid place-items-center shadow-soft">
+          <svg viewBox="0 0 24 24" class="w-5 h-5" fill="none"><path d="M5 18c0-7 5-12 14-12 0 8-5 13-13 13" fill="#4C8C4A"/><path d="M5.5 18.5l8-8" stroke="#FAF7F0" stroke-width="1.6" stroke-linecap="round"/></svg>
+        </span>
+        <span class="min-w-0 leading-tight">
+          <span class="block font-extrabold tracking-tight text-forest text-[15px] sm:text-base truncate">Zehr's Flowers &amp; Landscaping</span>
+          <span class="flex items-center gap-2 text-xs text-ink/60 font-medium">Lead Pipeline <span class="px-1.5 py-[1px] rounded-full bg-clay/15 text-clay text-[10px] font-bold tracking-wider">DEMO</span></span>
+        </span>
+      </a>
+      <nav class="flex items-center gap-1 overflow-x-auto scroll-thin -mx-1 px-1">
+        <a data-nav="board" href="#/board" class="nav-link whitespace-nowrap px-3 py-1.5 rounded-lg text-sm font-semibold">Board</a>
+        <a data-nav="request" href="#/request" class="nav-link whitespace-nowrap px-3 py-1.5 rounded-lg text-sm font-semibold">Request Form</a>
+        <a data-nav="commercial" href="#/commercial" class="nav-link whitespace-nowrap px-3 py-1.5 rounded-lg text-sm font-semibold">Commercial <span class="text-[11px] font-medium opacity-70">(Phase 2)</span></a>
+        <span class="w-px h-5 bg-ink/15 mx-1"></span>
+        <button id="reset-demo" class="whitespace-nowrap px-2 py-1.5 text-xs font-medium text-ink/55 hover:text-clay underline-offset-2 hover:underline">Reset demo</button>
+      </nav>
+    </div>
+  </header>
+  <main id="view" class="flex-1"></main>
+  <footer class="border-t border-ink/10 py-5 text-center text-xs text-ink/50">
+    Demo prepared by <span class="font-semibold text-ink/70">Quantify</span> · sample data
+  </footer>
+</div>
+<div id="drawer-root"></div>
+<div id="toasts" class="fixed z-50 bottom-4 right-4 left-4 sm:left-auto flex flex-col gap-2 items-stretch sm:items-end pointer-events-none"></div>
+
+<script>
+(function () {
+  'use strict';
+
+  /* ------------------------------------------------------------------ *
+   * Constants
+   * ------------------------------------------------------------------ */
+  var KEY = 'zehrs_demo_v1';
+  var H = 36e5, D = 24 * H;
+  var STAGES = ['New', 'Contacted', 'Site Visit', 'Quote Sent', 'Won', 'Lost'];
+  var STAGE_DOT = { 'New': '#3E6E8C', 'Contacted': '#7A6BA8', 'Site Visit': '#C9A227', 'Quote Sent': '#C8693E', 'Won': '#4C8C4A', 'Lost': '#8A8F8B' };
+  var TOWNS = ['Lowville', 'Castorland', 'Croghan', 'Copenhagen', 'Carthage', 'Watertown', 'Boonville', 'Lyons Falls', 'Glenfield', 'Harrisville', 'Turin', 'Other'];
+  var TYPES = ['Patio / Hardscape', 'Retaining Wall', 'Garden & Perennial Design', 'Trees & Shrubs', 'Hydroseeding / New Lawn', 'Memorial Garden', 'Spring Cleanup & Maintenance', 'Commercial / Erosion Control'];
+  var TYPE_SHORT = { 'Patio / Hardscape': 'Patio', 'Retaining Wall': 'Retaining Wall', 'Garden & Perennial Design': 'Garden Design', 'Trees & Shrubs': 'Trees & Shrubs', 'Hydroseeding / New Lawn': 'Hydroseed', 'Memorial Garden': 'Memorial Garden', 'Spring Cleanup & Maintenance': 'Spring Cleanup', 'Commercial / Erosion Control': 'Commercial' };
+  var TYPE_NOUN = { 'Patio / Hardscape': 'patio', 'Retaining Wall': 'retaining wall', 'Garden & Perennial Design': 'garden design', 'Trees & Shrubs': 'tree and shrub planting', 'Hydroseeding / New Lawn': 'hydroseeding', 'Memorial Garden': 'memorial garden', 'Spring Cleanup & Maintenance': 'spring cleanup', 'Commercial / Erosion Control': 'erosion control' };
+  var BUDGETS = [
+    { k: 'Under $2.5k', mid: 1500, pts: 0, why: '' },
+    { k: '$2.5k–$7.5k', mid: 5000, pts: 1, why: '$2.5k+ budget' },
+    { k: '$7.5k–$15k', mid: 11250, pts: 2, why: '$7.5k+ budget' },
+    { k: '$15k–$30k', mid: 22500, pts: 3, why: '$15k+ budget' },
+    { k: '$30k+', mid: 40000, pts: 3, why: '$30k+ budget' },
+    { k: 'Not sure', mid: 0, pts: 0, why: '' }
+  ];
+  var TIMELINES = ['ASAP', 'Spring 2027', 'Summer 2027', 'Fall 2027', 'Just planning'];
+  var HEARD = ['Facebook', 'Google', 'Angi', 'Referral', 'Drove by / Walk-in', 'Other'];
+  var SOURCES = ['Website', 'Phone', 'Facebook', 'Angi', 'Walk-in', 'Referral'];
+  var SOURCE_ICON = { Website: '🌐', Phone: '📞', Facebook: '💬', Angi: '🏠', 'Walk-in': '🚶', Referral: '🤝' };
+  var LOST_REASONS = ['Price', 'Timing', 'Went with competitor', 'No response', 'Other'];
+  var STAFF = {
+    jory: { id: 'jory', name: 'Jory Proulx', first: 'Jory', title: 'Commercial Estimator', initials: 'JP', color: '#8A5A3B' },
+    derek: { id: 'derek', name: 'Derek Hartzler', first: 'Derek', title: 'Residential Landscape Designer & Consultant', initials: 'DH', color: '#1F4D2B' },
+    isaac: { id: 'isaac', name: 'Isaac Widrick', first: 'Isaac', title: 'Residential Landscape Foreman & Designer', initials: 'IW', color: '#4C8C4A' },
+    christian: { id: 'christian', name: 'Christian Neary', first: 'Christian', title: 'Residential Estimator', initials: 'CN', color: '#3E6E8C' }
+  };
+  var STAFF_ORDER = ['derek', 'isaac', 'christian', 'jory'];
+  var ROUTES = [
+    { types: ['Commercial / Erosion Control'], to: 'jory' },
+    { types: ['Patio / Hardscape', 'Retaining Wall'], to: 'derek' },
+    { types: ['Garden & Perennial Design', 'Trees & Shrubs', 'Memorial Garden'], to: 'isaac' },
+    { types: ['Hydroseeding / New Lawn', 'Spring Cleanup & Maintenance'], to: 'christian' }
+  ];
+
+  /* ------------------------------------------------------------------ *
+   * Helpers
+   * ------------------------------------------------------------------ */
+  function $(sel, root) { return (root || document).querySelector(sel); }
+  function $$(sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function money(n) { return '$' + Math.round(n || 0).toLocaleString('en-US'); }
+  function moneyK(n) {
+    n = n || 0;
+    if (n >= 1e6) return '$' + (n / 1e6).toFixed(2) + 'M';
+    if (n >= 1e4) return '$' + (n / 1e3).toFixed(1).replace(/\.0$/, '') + 'k';
+    if (n >= 1e3) return '$' + (n / 1e3).toFixed(1).replace(/\.0$/, '') + 'k';
+    return '$' + Math.round(n);
+  }
+  var MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  var DOW = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+  function fmtDate(t) { var d = new Date(t); return MON[d.getMonth()] + ' ' + d.getDate(); }
+  function fmtDateLong(t) { var d = new Date(t); return DOW[d.getDay()].slice(0, 3) + ', ' + MON[d.getMonth()] + ' ' + d.getDate(); }
+  function fmtTime(t) { var d = new Date(t); var h = d.getHours(), m = d.getMinutes(); return ((h % 12) || 12) + ':' + (m < 10 ? '0' : '') + m + ' ' + (h < 12 ? 'AM' : 'PM'); }
+  function fmtDateTime(t) { return fmtDate(t) + ', ' + fmtTime(t); }
+  function ago(t) {
+    var s = (Date.now() - t) / 1000;
+    if (s < 60) return 'now';
+    if (s < 3600) return Math.floor(s / 60) + 'm';
+    if (s < 86400) return Math.floor(s / 3600) + 'h';
+    return Math.floor(s / 86400) + 'd';
+  }
+  function agoLong(t) { var a = ago(t); return a === 'now' ? 'just now' : a + ' ago'; }
+  function startOfDay(t) { var d = new Date(t); d.setHours(0, 0, 0, 0); return d.getTime(); }
+  function isoDate(t) { var d = new Date(t); var m = d.getMonth() + 1, dd = d.getDate(); return d.getFullYear() + '-' + (m < 10 ? '0' : '') + m + '-' + (dd < 10 ? '0' : '') + dd; }
+  function parseISO(s) { if (!s) return null; var p = s.split('-'); return new Date(+p[0], +p[1] - 1, +p[2], 10, 0, 0).getTime(); }
+  function addBizDays(t, n) { var d = new Date(t); while (n > 0) { d.setDate(d.getDate() + 1); if (d.getDay() !== 0 && d.getDay() !== 6) n--; } return d.getTime(); }
+  function firstName(n) { return String(n || '').trim().split(/\s+/)[0] || 'there'; }
+  function shortName(n) { var p = String(n || '').trim().split(/\s+/); return p.length > 1 ? p[0] + ' ' + p[p.length - 1][0] + '.' : p[0]; }
+  function uid() { return 'L' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
+  function projectNoun(types) {
+    var n = (types || []).map(function (t) { return TYPE_NOUN[t]; });
+    if (!n.length) return 'landscaping';
+    if (n.length === 1) return n[0];
+    return n[0] + ' and ' + n[1];
+  }
+  function budgetObj(k) { for (var i = 0; i < BUDGETS.length; i++) if (BUDGETS[i].k === k) return BUDGETS[i]; return null; }
+  function avatar(staffId, size) {
+    var s = STAFF[staffId]; if (!s) return '';
+    var cls = size === 'lg' ? 'w-11 h-11 text-sm' : size === 'md' ? 'w-8 h-8 text-xs' : 'w-6 h-6 text-[10px]';
+    return '<span title="' + esc(s.name) + '" class="' + cls + ' shrink-0 rounded-full grid place-items-center font-bold text-white ring-2 ring-white" style="background:' + s.color + '">' + s.initials + '</span>';
+  }
+
+  /* ------------------------------------------------------------------ *
+   * Business rules: routing, scoring, staleness, value
+   * ------------------------------------------------------------------ */
+  function route(types) {
+    for (var i = 0; i < ROUTES.length; i++) {
+      for (var j = 0; j < ROUTES[i].types.length; j++) {
+        if (types.indexOf(ROUTES[i].types[j]) !== -1) return { to: ROUTES[i].to, rule: ROUTES[i].types[j] };
+      }
+    }
+    return { to: 'christian', rule: 'Default' };
+  }
+  function score(l) {
+    var pts = 0, why = [];
+    var b = budgetObj(l.budget);
+    if (b && b.pts) { pts += b.pts; why.push(b.why); }
+    if (l.timeline === 'ASAP') { pts += 2; why.push('ASAP timeline'); }
+    else if (l.timeline === 'Spring 2027') { pts += 2; why.push('Spring timeline'); }
+    else if (l.timeline === 'Summer 2027') { pts += 1; why.push('Summer timeline'); }
+    var t = l.types || [];
+    if (t.indexOf('Patio / Hardscape') !== -1) { pts += 1; why.push('hardscape'); }
+    else if (t.indexOf('Retaining Wall') !== -1) { pts += 1; why.push('retaining wall'); }
+    else if (t.indexOf('Commercial / Erosion Control') !== -1) { pts += 1; why.push('commercial'); }
+    if (l.source === 'Referral' || l.heard === 'Referral') { pts += 1; why.push('referral'); }
+    var label = pts >= 5 ? 'Hot' : pts >= 3 ? 'Warm' : 'Cool';
+    var reason = label + ': ' + (why.length ? why.join(', ') : 'no budget or timeline signals yet');
+    return { pts: pts, label: label, reason: reason };
+  }
+  function stale(l, now) {
+    now = now || Date.now();
+    if (l.stage === 'New' && !l.firstContactAt && now - l.createdAt > 24 * H) return { label: 'Call now', kind: 'red', why: 'Waiting ' + ago(l.createdAt) + ' with no contact' };
+    if (l.stage === 'Quote Sent' && l.quoteSentAt && now - l.quoteSentAt > 7 * D) return { label: 'Follow up', kind: 'amber', why: 'Quote sent ' + ago(l.quoteSentAt) + ' ago, no decision yet' };
+    if (l.stage === 'Site Visit' && l.visitDate && !l.quoteAmount && startOfDay(parseISO(l.visitDate)) < startOfDay(now)) return { label: 'Quote due', kind: 'amber', why: 'Visited ' + fmtDate(parseISO(l.visitDate)) + ', no quote yet' };
+    return null;
+  }
+  function value(l) { if (l.quoteAmount) return l.quoteAmount; var b = budgetObj(l.budget); return b ? b.mid : 0; }
+  function act(l, kind, text, t) { l.activity.push({ t: t || Date.now(), kind: kind, text: text }); }
+
+  /* ------------------------------------------------------------------ *
+   * Seed data (relative to now so stale flags always work)
+   * ------------------------------------------------------------------ */
+  function seed() {
+    var now = Date.now();
+    var leads = [];
+    var SRC_TEXT = { Website: 'Request submitted via website form', Phone: 'Inbound call to the office', Facebook: 'Facebook Messenger inquiry', Angi: 'Angi lead received', 'Walk-in': 'Walk-in at the garden center', Referral: 'Referral' };
+    function mk(o) {
+      var created = now - o.ago * H;
+      var r = route(o.types);
+      var l = {
+        id: 'S' + (leads.length + 1 < 10 ? '0' : '') + (leads.length + 1), name: o.name, phone: o.phone, email: o.email, town: o.town, address: o.address || '',
+        types: o.types, description: o.desc, budget: o.budget, timeline: o.timeline, heard: o.heard || '', source: o.source,
+        stage: 'New', createdAt: created, stageAt: created, estimator: r.to, notes: o.notes || '', activity: [],
+        quoteAmount: null, quoteSentAt: null, visitDate: null, firstContactAt: null, closedAt: null, lostReason: null
+      };
+      act(l, 'created', SRC_TEXT[o.source] + (o.refBy ? ' from ' + o.refBy : ''), created);
+      act(l, 'routed', 'Auto-routed to ' + STAFF[r.to].name + ' (rule: ' + r.rule + ')', created + 40e3);
+      var sc = score(l);
+      act(l, 'score', 'Scored ' + sc.label + ' (' + sc.pts + ' pts)', created + 41e3);
+      var cur = 'New';
+      function mv(to, t) { act(l, 'stage', 'Stage: ' + cur + ' → ' + to, t); cur = to; l.stageAt = t; }
+      if (o.contactH != null) {
+        var tc = created + o.contactH * H;
+        l.firstContactAt = tc;
+        act(l, 'call', 'Call logged: ' + o.call, tc);
+        mv('Contacted', tc + 60e3);
+      }
+      if (o.visitAgo != null) {
+        var vd = startOfDay(now - o.visitAgo * D) + 10 * H;
+        l.visitDate = isoDate(vd);
+        var ts = l.firstContactAt + 35 * 60e3;
+        act(l, 'visit', 'Site visit scheduled for ' + fmtDateLong(vd), ts);
+        mv('Site Visit', ts + 60e3);
+        if (o.visitAgo > 0 && o.visitNote) act(l, 'note', 'Site visit: ' + o.visitNote, vd + 75 * 60e3);
+      }
+      if (o.quoteAgo != null) {
+        var tq = now - o.quoteAgo * D;
+        l.quoteAmount = o.quote; l.quoteSentAt = tq;
+        act(l, 'quote', 'Quote sent: ' + money(o.quote) + (o.quoteDesc ? ' (' + o.quoteDesc + ')' : ''), tq);
+        mv('Quote Sent', tq + 60e3);
+      }
+      if (o.wonAgo != null) {
+        var tw = now - o.wonAgo * D;
+        act(l, 'won', 'Contract signed, deposit received', tw);
+        mv('Won', tw + 60e3); l.closedAt = tw;
+      }
+      if (o.lostAgo != null) {
+        var tl = now - o.lostAgo * D;
+        l.lostReason = o.lostReason;
+        act(l, 'lost', 'Marked lost (reason: ' + o.lostReason + ')', tl);
+        mv('Lost', tl + 60e3); l.closedAt = tl;
+      }
+      (o.extra || []).forEach(function (e) { act(l, e[1], e[2], now - e[0] * H); });
+      l.stage = cur;
+      l.activity.sort(function (a, b) { return a.t - b.t; });
+      leads.push(l);
+    }
+
+    // ---- New (4)
+    mk({ name: 'Karen Moser', phone: '(315) 555-0142', email: 'karen.moser@example.com', town: 'Lowville', address: 'Shady Ave', ago: 3,
+      types: ['Garden & Perennial Design'], budget: '$2.5k–$7.5k', timeline: 'Spring 2027', source: 'Website', heard: 'Google',
+      desc: 'Front foundation beds are overgrown. Want to redo them with perennials that can handle our winters. North side gets a lot of shade.' });
+    mk({ name: 'Tyler Gingerich', phone: '(315) 555-0187', email: 'tgingerich@example.com', town: 'Croghan', address: 'River Rd camp', ago: 5,
+      types: ['Hydroseeding / New Lawn'], budget: '$2.5k–$7.5k', timeline: 'ASAP', source: 'Phone',
+      desc: 'New camp on the Black River, need lawn hydroseeded as soon as the ground thaws. About a half acre cleared.' });
+    mk({ name: 'Brian Lyndaker', phone: '(315) 555-0119', email: 'brian.lyndaker@example.com', town: 'Castorland', address: 'Main St', ago: 30,
+      types: ['Patio / Hardscape'], budget: '$15k–$30k', timeline: 'Spring 2027', source: 'Website', heard: 'Drove by / Walk-in',
+      desc: 'Paver patio and fire pit off the back deck, about 400 sq ft. Would like seat walls if budget allows.' });
+    mk({ name: 'Ashley Kempney', phone: '(315) 555-0163', email: 'ashkempney@example.com', town: 'Carthage', address: 'State St', ago: 14,
+      types: ['Spring Cleanup & Maintenance', 'Trees & Shrubs'], budget: 'Under $2.5k', timeline: 'ASAP', source: 'Facebook',
+      desc: 'Saw your post about spring cleanups. Beds need edging and mulch, and two of our burning bushes died over the winter.' });
+
+    // ---- Contacted (3)
+    mk({ name: 'Dale Moshier', phone: '(315) 555-0124', email: 'dmoshier@example.com', town: 'Watertown', address: 'Ten Eyck St', ago: 72, contactH: 2,
+      types: ['Retaining Wall'], budget: '$7.5k–$15k', timeline: 'Summer 2027', source: 'Angi',
+      call: 'Spoke with Dale. Wants block, not timber. Prefers a Saturday visit.',
+      desc: 'Old railroad-tie wall along the driveway is failing. Want to replace with block, about 60 ft long and 3 ft high.' });
+    mk({ name: 'Linda Hirschey', phone: '(315) 555-0171', email: 'linda.hirschey@example.com', town: 'Copenhagen', address: 'Mechanic St', ago: 50, contactH: 4,
+      types: ['Memorial Garden'], budget: '$2.5k–$7.5k', timeline: 'Spring 2027', source: 'Referral', refBy: 'a past customer (Joan P.)',
+      call: 'Lovely call. Wants lilacs, a granite bench and room for a small plaque. Daughter will join the visit.',
+      desc: 'Memorial garden for my late husband with a bench and perennials. He loved lilacs.' });
+    mk({ name: 'Mike Bush', phone: '(315) 555-0135', email: 'mbush@example.com', town: 'Boonville', address: 'Schuyler St', ago: 96, contactH: 1,
+      types: ['Spring Cleanup & Maintenance'], budget: 'Under $2.5k', timeline: 'ASAP', source: 'Phone',
+      call: 'Confirmed 1-acre lot. Interested in a seasonal maintenance plan too.',
+      desc: 'Spring cleanup for a 1-acre lot. Beds edged and mulched, plus some winter damage on the shrubs.' });
+
+    // ---- Site Visit (3)
+    mk({ name: 'Jessica Lehman', phone: '(315) 555-0158', email: 'jess.lehman@example.com', town: 'Lowville', address: 'Dayan St', ago: 9 * 24, contactH: 3, visitAgo: 3,
+      types: ['Patio / Hardscape', 'Garden & Perennial Design'], budget: '$15k–$30k', timeline: 'Spring 2027', source: 'Website', heard: 'Facebook',
+      call: 'Walked through ideas on the phone. Booked a site visit.',
+      visitNote: 'Measured backyard, about 520 sq ft. Likes the bluestone look. Raised beds along the south fence.',
+      desc: 'Backyard refresh: bluestone patio, a few raised beds and a pollinator garden along the fence.' });
+    mk({ name: 'Ron Yancey', phone: '(315) 555-0149', email: 'ryancey@example.com', town: 'Glenfield', address: 'Rt 12', ago: 6 * 24, contactH: 2, visitAgo: -2,
+      types: ['Trees & Shrubs'], budget: '$2.5k–$7.5k', timeline: 'Spring 2027', source: 'Walk-in',
+      call: 'Came in for mulch, asked about a privacy screen. Called back to set up a visit.',
+      desc: 'Privacy screen along the road. Arborvitae or something the deer will leave alone.' });
+    mk({ name: 'Steve Kraeger', phone: '(315) 555-0176', email: 'skraeger@example.com', town: 'Turin', address: 'Tug Hill parcel', ago: 4 * 24, contactH: 2, visitAgo: -4,
+      types: ['Commercial / Erosion Control'], budget: '$30k+', timeline: 'ASAP', source: 'Phone',
+      call: 'Logging contractor. Needs stabilization before the spring melt. Will meet on site.',
+      desc: 'Erosion control on a new driveway cut, Tug Hill. About 900 ft of gravel drive with steep banks on both sides.' });
+
+    // ---- Quote Sent (4)
+    mk({ name: 'Paul Nortz', phone: '(315) 555-0128', email: 'paul.nortz@example.com', town: 'Lyons Falls', address: 'High St', ago: 24 * 24, contactH: 2, visitAgo: 16, quoteAgo: 12,
+      types: ['Patio / Hardscape', 'Retaining Wall'], budget: '$15k–$30k', timeline: 'Spring 2027', source: 'Referral', refBy: 'neighbor',
+      call: 'Has a steep backyard. Wants usable space for grandkids.',
+      visitNote: 'Two-tier design with a 32 in wall and steps. Discussed Belgard vs. natural stone.',
+      quote: 28500, quoteDesc: 'tiered patio, retaining wall & steps',
+      notes: 'Wife prefers gray tones. Asked whether we can phase the work over two seasons.',
+      desc: 'Tiered patio on a slope behind the house. Needs a retaining wall and steps down to the yard.' });
+    mk({ name: 'Heather Fox', phone: '(315) 555-0193', email: 'hfox@example.com', town: 'Harrisville', address: 'Pine St', ago: 20 * 24, contactH: 5, visitAgo: 14, quoteAgo: 9,
+      types: ['Hydroseeding / New Lawn'], budget: '$2.5k–$7.5k', timeline: 'Summer 2027', source: 'Angi',
+      call: 'New build, house finished in October. Wants lawn in before the July 4th party.',
+      visitNote: 'About 0.75 acre of bare fill. Needs topsoil in two low spots.',
+      quote: 3800, quoteDesc: 'grade, topsoil & hydroseed',
+      desc: 'New build with about 0.75 acre of bare dirt to grade and seed.' });
+    mk({ name: 'Jeff Schantz', phone: '(315) 555-0102', email: 'jschantz@example.com', town: 'Copenhagen', address: 'Deer River Rd', ago: 10 * 24, contactH: 3, visitAgo: 6, quoteAgo: 3,
+      types: ['Garden & Perennial Design', 'Trees & Shrubs'], budget: '$7.5k–$15k', timeline: 'Spring 2027', source: 'Facebook',
+      call: 'Messaged first, then called. Wants low-maintenance plantings.',
+      visitNote: 'Front yard faces west. Suggested two serviceberries and a long perennial border.',
+      quote: 9450, quoteDesc: 'front landscape plan & install',
+      desc: 'Full front landscape for our new house: beds, a couple of ornamental trees, and stone edging.' });
+    mk({ name: 'Amanda Rice', phone: '(315) 555-0115', email: 'amanda.rice@example.com', town: 'Carthage', address: 'Bridge St', ago: 8 * 24, contactH: 1, visitAgo: 5, quoteAgo: 2,
+      types: ['Patio / Hardscape'], budget: '$7.5k–$15k', timeline: 'Summer 2027', source: 'Website', heard: 'Google',
+      call: 'Quick call. Wants something that matches the stone on the chimney.',
+      visitNote: 'Walkway is about 45 ft. Room for a small 10x12 sitting area by the garden.',
+      quote: 12600, quoteDesc: 'paver walkway & sitting area',
+      desc: 'Walkway from the driveway to the front door in pavers, plus a small sitting area.' });
+
+    // ---- Won (3)
+    mk({ name: 'Kelly Bauer', phone: '(315) 555-0167', email: 'kbauer@example.com', town: 'Lowville', address: 'Collins St', ago: 45 * 24, contactH: 2, visitAgo: 38, quoteAgo: 32, wonAgo: 18,
+      types: ['Patio / Hardscape'], budget: '$7.5k–$15k', timeline: 'Spring 2027', source: 'Referral', refBy: 'a friend from church',
+      call: 'Ready to book. Wants it done before graduation party in June.',
+      visitNote: 'Measured 380 sq ft. Chose Belgard pavers in Bella.',
+      quote: 14200, quoteDesc: 'Belgard paver patio',
+      notes: 'Install pencilled in for first week of May. Deposit received.',
+      desc: 'Belgard paver patio off the back slider, room for a table and grill.' });
+    mk({ name: 'Joan Peck', phone: '(315) 555-0184', email: 'joan.peck@example.com', town: 'Croghan', address: 'Belfort Rd', ago: 40 * 24, contactH: 1, visitAgo: 34, quoteAgo: 30, wonAgo: 25,
+      types: ['Memorial Garden'], budget: '$2.5k–$7.5k', timeline: 'Spring 2027', source: 'Walk-in',
+      call: 'Came in to the garden center. Very kind. Wants a place to sit.',
+      visitNote: 'Corner of the yard under the maple. Bench, hydrangeas, a small stone path.',
+      quote: 6900, quoteDesc: 'memorial garden with bench',
+      desc: 'Memorial garden for my son with a bench and a little stone path.' });
+    mk({ name: 'Nate Farney', phone: '(315) 555-0131', email: 'nfarney@example.com', town: 'Castorland', address: 'Rt 410', ago: 70 * 24, contactH: 3, visitAgo: 62, quoteAgo: 55, wonAgo: 40,
+      types: ['Hydroseeding / New Lawn'], budget: '$15k–$30k', timeline: 'ASAP', source: 'Phone',
+      call: 'Builder referred him. Big lot, wants it right the first time.',
+      visitNote: '2.1 acres. Needs finish grading around the foundation and drive.',
+      quote: 18750, quoteDesc: 'hydroseed & grading, new build',
+      desc: 'Hydroseed and finish grading for our new build. Builder is done in a few weeks.' });
+
+    // ---- Lost (1)
+    mk({ name: 'Greg Pominville', phone: '(315) 555-0156', email: 'gpominville@example.com', town: 'Watertown', address: 'Gotham St', ago: 50 * 24, contactH: 4, visitAgo: 44, quoteAgo: 38, lostAgo: 20, lostReason: 'Timing',
+      types: ['Retaining Wall'], budget: '$7.5k–$15k', timeline: 'Fall 2027', source: 'Angi',
+      call: 'Wall is bowing near the garage. Not urgent yet.',
+      visitNote: 'About 40 ft, 4 ft high. Needs drainage behind it.',
+      quote: 11000, quoteDesc: 'block retaining wall with drainage',
+      notes: 'Pushing to 2028 because of a roof project. Check back next fall.',
+      desc: 'Retaining wall by the garage is bowing. Want to replace it before it gets worse.' });
+
+    return { version: 1, seededAt: now, leads: leads };
+  }
+
+  /* ------------------------------------------------------------------ *
+   * Storage
+   * ------------------------------------------------------------------ */
+  var state;
+  function load() {
+    try {
+      var raw = localStorage.getItem(KEY);
+      if (raw) { var s = JSON.parse(raw); if (s && Array.isArray(s.leads)) return s; }
+    } catch (e) { /* storage unavailable or corrupt */ }
+    return null;
+  }
+  function save() {
+    try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { /* private mode etc. */ }
+  }
+  function init() {
+    state = load();
+    if (!state) { state = seed(); save(); }
+  }
+  function getLead(id) { for (var i = 0; i < state.leads.length; i++) if (state.leads[i].id === id) return state.leads[i]; return null; }
+  function commit() { save(); refresh(); }
+
+  /* ------------------------------------------------------------------ *
+   * Stage changes & actions
+   * ------------------------------------------------------------------ */
+  function setStage(l, to, via) {
+    if (l.stage === to) return false;
+    var from = l.stage, now = Date.now();
+    l.stage = to; l.stageAt = now;
+    act(l, 'stage', 'Stage: ' + from + ' → ' + to + (via ? ' (' + via + ')' : ''), now);
+    if (to !== 'New' && to !== 'Lost' && !l.firstContactAt) l.firstContactAt = now;
+    if (to === 'Won' || to === 'Lost') l.closedAt = now; else l.closedAt = null;
+    if (to !== 'Lost') l.lostReason = null;
+    return true;
+  }
+
+  /* ------------------------------------------------------------------ *
+   * Toasts
+   * ------------------------------------------------------------------ */
+  function toast(html, opts) {
+    opts = opts || {};
+    var el = document.createElement('div');
+    el.className = 'toast-in pointer-events-auto w-full sm:w-[380px] bg-white rounded-2xl shadow-lift border border-ink/10 p-3.5 flex items-start gap-3 cursor-pointer';
+    el.innerHTML = '<span class="mt-0.5 relative flex w-2.5 h-2.5 shrink-0"><span class="dot-ping absolute inline-flex h-full w-full rounded-full ' + (opts.tone === 'clay' ? 'bg-clay' : 'bg-leaf') + '"></span><span class="relative inline-flex rounded-full w-2.5 h-2.5 ' + (opts.tone === 'clay' ? 'bg-clay' : 'bg-leaf') + '"></span></span>' +
+      '<div class="text-sm leading-snug flex-1">' + html + '</div>' +
+      '<button class="text-ink/40 hover:text-ink text-lg leading-none -mt-1" aria-label="Dismiss">×</button>';
+    el.addEventListener('click', function (e) {
+      if (e.target.tagName !== 'BUTTON' && opts.onClick) opts.onClick();
+      el.remove();
+    });
+    $('#toasts').appendChild(el);
+    setTimeout(function () { el.style.transition = 'opacity .3s'; el.style.opacity = '0'; setTimeout(function () { el.remove(); }, 320); }, opts.ms || 6000);
+  }
+  function announceLead(l) {
+    var s = STAFF[l.estimator];
+    toast('<div class="font-semibold text-forest">New lead</div><div class="text-ink/80">' + esc(shortName(l.name)) + ', ' + esc(l.town) + ', ' + esc(TYPE_SHORT[l.types[0]] || '') +
+      ', routed to <b>' + esc(s ? s.first : '') + '</b></div>', { onClick: function () { location.hash = '#/board'; setTimeout(function () { openDrawer(l.id); }, 30); } });
+  }
+  function pulseCard(id) {
+    var c = document.querySelector('[data-card="' + id + '"]');
+    if (!c) return;
+    c.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' });
+    c.classList.add('pulse-new');
+    setTimeout(function () { c.classList.remove('pulse-new'); }, 3000);
+  }
+
+  /* ------------------------------------------------------------------ *
+   * Router
+   * ------------------------------------------------------------------ */
+  var currentRoute = null;
+  var flashId = null; // lead submitted in this tab, to celebrate on the board
+  function routeName() {
+    var h = location.hash.replace(/^#\/?/, '');
+    if (h === 'request' || h === 'commercial' || h === 'board') return h;
+    return 'board';
+  }
+  function render() {
+    var r = routeName();
+    if (!/^#\/(board|request|commercial)$/.test(location.hash)) { history.replaceState(null, '', '#/board'); }
+    currentRoute = r;
+    closeDrawer(true);
+    $$('.nav-link').forEach(function (a) {
+      var on = a.getAttribute('data-nav') === r;
+      a.className = 'nav-link whitespace-nowrap px-3 py-1.5 rounded-lg text-sm font-semibold transition ' + (on ? 'bg-forest text-white shadow-soft' : 'text-ink/70 hover:bg-ink/5');
+    });
+    window.scrollTo(0, 0);
+    if (r === 'board') renderBoard();
+    else if (r === 'request') renderForm();
+    else renderCommercial();
+  }
+  function refresh() {
+    if (currentRoute === 'board') updateBoard();
+    if (drawerId) renderDrawer();
+  }
+
+  /* ------------------------------------------------------------------ *
+   * Screen: Board
+   * ------------------------------------------------------------------ */
+  var filters = { q: '', est: '', type: '', source: '', attention: false };
+
+  function selectCls() { return 'h-10 rounded-xl border border-ink/10 bg-white px-3 pr-8 text-sm font-medium text-ink/80 shadow-sm focus:outline-none focus:ring-2 focus:ring-leaf/40'; }
+
+  function renderBoard() {
+    var today = new Date();
+    $('#view').innerHTML =
+      '<section class="max-w-[1600px] mx-auto px-4 sm:px-6 py-6">' +
+        '<div class="flex items-end justify-between flex-wrap gap-3 mb-5">' +
+          '<div>' +
+            '<div class="text-xs font-semibold uppercase tracking-wider text-leaf">' + DOW[today.getDay()] + ', ' + MON[today.getMonth()] + ' ' + today.getDate() + '</div>' +
+            '<h1 class="text-2xl sm:text-[28px] font-extrabold tracking-tight text-ink">Residential lead pipeline</h1>' +
+            '<p class="text-sm text-ink/60 mt-0.5">Every inquiry from phone, email, Facebook, Angi and walk-ins, in one place.</p>' +
+          '</div>' +
+          '<div class="flex items-center gap-2">' +
+            '<div class="relative">' +
+              '<button id="routing-btn" class="h-10 px-3.5 rounded-xl border border-ink/10 bg-white text-sm font-semibold text-forest shadow-sm hover:bg-sand/60 flex items-center gap-2">' +
+                '<svg class="w-4 h-4" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a1 1 0 000 2v3a1 1 0 001 1h1a1 1 0 100-2v-3a1 1 0 00-1-1H9z" clip-rule="evenodd"/></svg>' +
+                'How routing works</button>' +
+              '<div id="routing-pop" class="hidden absolute right-0 mt-2 w-[min(92vw,460px)] z-20 bg-white rounded-2xl shadow-lift border border-ink/10 p-4">' + routingTable() + '</div>' +
+            '</div>' +
+            '<a href="#/request" class="h-10 px-3.5 rounded-xl bg-forest text-white text-sm font-semibold shadow-soft hover:bg-forest/90 flex items-center gap-1.5"><span class="text-lg leading-none">+</span> New request</a>' +
+          '</div>' +
+        '</div>' +
+        '<div id="metrics" class="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-3 mb-4"></div>' +
+        '<div class="flex flex-wrap items-center gap-2 mb-4 bg-white/70 border border-ink/10 rounded-2xl p-2 shadow-sm">' +
+          '<div class="relative flex-1 min-w-[200px]">' +
+            '<svg class="w-4 h-4 absolute left-3 top-3 text-ink/40" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M8 4a4 4 0 100 8 4 4 0 000-8zM2 8a6 6 0 1110.89 3.476l4.817 4.817a1 1 0 01-1.414 1.414l-4.816-4.816A6 6 0 012 8z" clip-rule="evenodd"/></svg>' +
+            '<input id="f-q" type="search" placeholder="Search name or town" value="' + esc(filters.q) + '" class="w-full h-10 rounded-xl border border-ink/10 bg-white pl-9 pr-3 text-sm shadow-sm focus:outline-none focus:ring-2 focus:ring-leaf/40">' +
+          '</div>' +
+          '<select id="f-est" class="' + selectCls() + '"><option value="">All estimators</option>' + STAFF_ORDER.map(function (k) { return '<option value="' + k + '"' + (filters.est === k ? ' selected' : '') + '>' + STAFF[k].name + '</option>'; }).join('') + '</select>' +
+          '<select id="f-type" class="' + selectCls() + '"><option value="">All project types</option>' + TYPES.map(function (t) { return '<option' + (filters.type === t ? ' selected' : '') + '>' + esc(t) + '</option>'; }).join('') + '</select>' +
+          '<select id="f-src" class="' + selectCls() + '"><option value="">All sources</option>' + SOURCES.map(function (s) { return '<option' + (filters.source === s ? ' selected' : '') + '>' + s + '</option>'; }).join('') + '</select>' +
+          '<label class="h-10 flex items-center gap-2 px-3 rounded-xl cursor-pointer select-none text-sm font-semibold text-ink/80 hover:bg-ink/5">' +
+            '<span class="relative inline-flex"><input id="f-att" type="checkbox" class="peer sr-only"' + (filters.attention ? ' checked' : '') + '>' +
+            '<span class="w-9 h-5 rounded-full bg-ink/20 peer-checked:bg-clay transition"></span><span class="absolute left-0.5 top-0.5 w-4 h-4 rounded-full bg-white shadow transition peer-checked:translate-x-4"></span></span>' +
+            'Needs attention only</label>' +
+          '<button id="f-clear" class="h-10 px-3 text-sm font-medium text-ink/50 hover:text-ink">Clear</button>' +
+        '</div>' +
+        '<div class="overflow-x-auto scroll-thin pb-3 -mx-4 px-4 sm:mx-0 sm:px-0">' +
+          '<div id="columns" class="grid grid-cols-6 gap-3 min-w-[1260px]"></div>' +
+        '</div>' +
+      '</section>';
+
+    // Filters
+    var deb;
+    $('#f-q').addEventListener('input', function (e) { clearTimeout(deb); var v = e.target.value; deb = setTimeout(function () { filters.q = v; updateBoard(); }, 120); });
+    $('#f-est').addEventListener('change', function (e) { filters.est = e.target.value; updateBoard(); });
+    $('#f-type').addEventListener('change', function (e) { filters.type = e.target.value; updateBoard(); });
+    $('#f-src').addEventListener('change', function (e) { filters.source = e.target.value; updateBoard(); });
+    $('#f-att').addEventListener('change', function (e) { filters.attention = e.target.checked; updateBoard(); });
+    $('#f-clear').addEventListener('click', function () { filters = { q: '', est: '', type: '', source: '', attention: false }; renderBoard(); });
+
+    // Routing popover
+    $('#routing-btn').addEventListener('click', function (e) { e.stopPropagation(); $('#routing-pop').classList.toggle('hidden'); });
+    $('#routing-pop').addEventListener('click', function (e) { e.stopPropagation(); });
+
+    // Columns: delegated DnD + click
+    var cols = $('#columns');
+    cols.addEventListener('dragstart', function (e) {
+      var card = e.target.closest && e.target.closest('[data-card]'); if (!card) return;
+      dragId = card.getAttribute('data-card');
+      try { e.dataTransfer.setData('text/plain', dragId); e.dataTransfer.effectAllowed = 'move'; } catch (x) {}
+      setTimeout(function () { card.classList.add('dragging'); }, 0);
+    });
+    cols.addEventListener('dragend', function () { dragId = null; $$('.dragging').forEach(function (c) { c.classList.remove('dragging'); }); $$('.col-drop').forEach(function (c) { c.classList.remove('col-drop'); }); });
+    cols.addEventListener('dragover', function (e) {
+      var col = e.target.closest && e.target.closest('[data-col]'); if (!col || !dragId) return;
+      e.preventDefault(); try { e.dataTransfer.dropEffect = 'move'; } catch (x) {}
+      $$('.col-drop').forEach(function (c) { if (c !== col) c.classList.remove('col-drop'); });
+      col.classList.add('col-drop');
+    });
+    cols.addEventListener('dragleave', function (e) {
+      var col = e.target.closest && e.target.closest('[data-col]'); if (!col) return;
+      if (!col.contains(e.relatedTarget)) col.classList.remove('col-drop');
+    });
+    cols.addEventListener('drop', function (e) {
+      var col = e.target.closest && e.target.closest('[data-col]'); if (!col) return;
+      e.preventDefault();
+      col.classList.remove('col-drop');
+      var id = dragId; try { id = id || e.dataTransfer.getData('text/plain'); } catch (x) {}
+      dragId = null;
+      moveByDrag(id, col.getAttribute('data-col'));
+    });
+    cols.addEventListener('click', function (e) {
+      var card = e.target.closest && e.target.closest('[data-card]'); if (!card) return;
+      openDrawer(card.getAttribute('data-card'));
+    });
+    cols.addEventListener('keydown', function (e) {
+      if (e.key !== 'Enter') return;
+      var card = e.target.closest && e.target.closest('[data-card]'); if (card) openDrawer(card.getAttribute('data-card'));
+    });
+
+    updateBoard();
+
+    if (flashId) {
+      var fl = getLead(flashId); flashId = null;
+      if (fl) setTimeout(function () { announceLead(fl); pulseCard(fl.id); }, 250);
+    }
+  }
+
+  var dragId = null;
+  function moveByDrag(id, to) {
+    var l = getLead(id); if (!l || l.stage === to) return;
+    setStage(l, to, 'dragged on board');
+    commit();
+    if (to === 'Quote Sent' && !l.quoteAmount) openDrawer(id, 'quote');
+    else if (to === 'Lost') openDrawer(id, 'lost');
+    else if (to === 'Site Visit' && !l.visitDate) openDrawer(id, 'visit');
+    else setTimeout(function () { pulseCard(id); }, 30);
+  }
+
+  function routingTable() {
+    var rows = [
+      ['Commercial / Erosion Control', 'jory'],
+      ['Patio / Hardscape or Retaining Wall', 'derek'],
+      ['Garden & Perennial Design, Trees & Shrubs, Memorial Garden', 'isaac'],
+      ['Hydroseeding / New Lawn, Spring Cleanup & Maintenance', 'christian']
+    ];
+    return '<div class="flex items-center justify-between mb-3"><div class="font-bold text-forest">How routing works</div><span class="text-[11px] font-semibold text-leaf bg-leaf/10 px-2 py-0.5 rounded-full">Instant · automatic</span></div>' +
+      '<p class="text-xs text-ink/60 mb-3">Every new request is assigned the moment it arrives, based on the project type.</p>' +
+      '<div class="divide-y divide-ink/5 border border-ink/10 rounded-xl overflow-hidden">' +
+      rows.map(function (r, i) {
+        var s = STAFF[r[1]];
+        return '<div class="flex items-center gap-3 p-2.5 ' + (i % 2 ? 'bg-cream/60' : 'bg-white') + '">' +
+          '<span class="w-5 text-center text-[11px] font-bold text-ink/40">' + (i + 1) + '</span>' +
+          '<div class="flex-1 text-xs text-ink/75"><span class="text-ink/45">If project includes</span><br><span class="font-semibold text-ink">' + esc(r[0]) + '</span></div>' +
+          '<div class="flex items-center gap-2 w-[150px]">' + avatar(r[1], 'md') + '<div class="leading-tight"><div class="text-xs font-bold">' + s.name + '</div><div class="text-[10px] text-ink/50 line-clamp-2">' + esc(s.title) + '</div></div></div></div>';
+      }).join('') + '</div>' +
+      '<p class="text-[11px] text-ink/50 mt-2.5">Multiple project types? The first match in this order wins. Anyone can be reassigned from the lead drawer.</p>';
+  }
+
+  function passes(l) {
+    if (filters.q) {
+      var q = filters.q.toLowerCase();
+      if ((l.name + ' ' + l.town).toLowerCase().indexOf(q) === -1) return false;
+    }
+    if (filters.est && l.estimator !== filters.est) return false;
+    if (filters.type && l.types.indexOf(filters.type) === -1) return false;
+    if (filters.source && l.source !== filters.source) return false;
+    if (filters.attention && !stale(l)) return false;
+    return true;
+  }
+
+  function metrics() {
+    var now = Date.now(), L = state.leads;
+    var newWeek = L.filter(function (l) { return now - l.createdAt <= 7 * D; }).length;
+    var resp = L.filter(function (l) { return l.firstContactAt; }).map(function (l) { return (l.firstContactAt - l.createdAt) / H; });
+    var avgResp = resp.length ? resp.reduce(function (a, b) { return a + b; }, 0) / resp.length : null;
+    var open = L.filter(function (l) { return l.stage !== 'Won' && l.stage !== 'Lost'; });
+    var openVal = open.reduce(function (a, l) { return a + value(l); }, 0);
+    var closed = L.filter(function (l) { return (l.stage === 'Won' || l.stage === 'Lost') && l.closedAt && now - l.closedAt <= 90 * D; });
+    var won = closed.filter(function (l) { return l.stage === 'Won'; });
+    var wonVal = won.reduce(function (a, l) { return a + (l.quoteAmount || value(l)); }, 0);
+    var att = L.filter(function (l) { return stale(l, now); }).length;
+    return { newWeek: newWeek, avgResp: avgResp, respN: resp.length, openVal: openVal, openN: open.length, winRate: closed.length ? won.length / closed.length : null, won: won.length, closedN: closed.length, wonVal: wonVal, att: att };
+  }
+  function fmtHours(h) { if (h == null) return '—'; if (h < 1) return Math.max(1, Math.round(h * 60)) + 'm'; return h.toFixed(1) + 'h'; }
+
+  function updateBoard() {
+    var m = metrics();
+    function tile(label, val, sub, extra) {
+      return '<div class="bg-white rounded-2xl border border-ink/10 shadow-soft p-4 ' + (extra || '') + '">' +
+        '<div class="text-[11px] font-semibold uppercase tracking-wider text-ink/50">' + label + '</div>' +
+        '<div class="mt-1 text-[28px] leading-none font-extrabold tracking-tight text-ink">' + val + '</div>' +
+        '<div class="mt-1.5 text-xs text-ink/55">' + sub + '</div></div>';
+    }
+    var attOn = filters.attention;
+    $('#metrics').innerHTML =
+      tile('New this week', m.newWeek, 'inquiries in the last 7 days') +
+      tile('Avg. first response', fmtHours(m.avgResp), 'created → first call, ' + m.respN + ' leads') +
+      tile('Open pipeline', moneyK(m.openVal), m.openN + ' open leads · quotes or budget midpoints') +
+      tile('Win rate (90 days)', m.winRate == null ? '—' : Math.round(m.winRate * 100) + '%', m.won + ' won of ' + m.closedN + ' decided · ' + moneyK(m.wonVal) + ' booked') +
+      '<button id="att-tile" class="col-span-2 md:col-span-1 text-left rounded-2xl border-2 shadow-soft p-4 transition ' + (attOn ? 'bg-clay text-white border-clay' : 'bg-white border-clay/50 hover:bg-clay/5') + '">' +
+        '<div class="flex items-center justify-between"><div class="text-[11px] font-semibold uppercase tracking-wider ' + (attOn ? 'text-white/85' : 'text-clay') + '">Needs attention</div>' +
+        (m.att ? '<span class="relative flex w-2.5 h-2.5"><span class="dot-ping absolute inline-flex h-full w-full rounded-full ' + (attOn ? 'bg-white' : 'bg-clay') + '"></span><span class="relative inline-flex rounded-full w-2.5 h-2.5 ' + (attOn ? 'bg-white' : 'bg-clay') + '"></span></span>' : '') + '</div>' +
+        '<div class="mt-1 text-[28px] leading-none font-extrabold tracking-tight ' + (attOn ? 'text-white' : 'text-clay') + '">' + m.att + '</div>' +
+        '<div class="mt-1.5 text-xs ' + (attOn ? 'text-white/85' : 'text-ink/55') + '">' + (attOn ? 'Showing only these · click to clear' : 'going cold · click to filter') + '</div></button>';
+    $('#att-tile').addEventListener('click', function () { filters.attention = !filters.attention; var t = $('#f-att'); if (t) t.checked = filters.attention; updateBoard(); });
+
+    var now = Date.now();
+    var visible = state.leads.filter(passes);
+    $('#columns').innerHTML = STAGES.map(function (s) {
+      var items = visible.filter(function (l) { return l.stage === s; });
+      items.sort(function (a, b) {
+        var sa = stale(a, now) ? 1 : 0, sb = stale(b, now) ? 1 : 0;
+        if (sa !== sb) return sb - sa;
+        if (s === 'Won' || s === 'Lost') return (b.closedAt || 0) - (a.closedAt || 0);
+        return b.createdAt - a.createdAt;
+      });
+      var total = items.reduce(function (a, l) { return a + value(l); }, 0);
+      var muted = s === 'Lost';
+      return '<div data-col="' + s + '" class="rounded-2xl border border-ink/[.07] ' + (muted ? 'bg-ink/[.03]' : 'bg-sand/50') + ' flex flex-col min-h-[420px] transition-colors">' +
+        '<div class="px-3 pt-3 pb-2 flex items-center justify-between gap-2">' +
+          '<div class="flex items-center gap-2 min-w-0"><span class="w-2 h-2 rounded-full shrink-0" style="background:' + STAGE_DOT[s] + '"></span>' +
+          '<span class="font-bold text-sm text-ink truncate">' + s + '</span>' +
+          '<span class="text-[11px] font-bold text-ink/60 bg-white rounded-full px-1.5 py-[1px] border border-ink/10">' + items.length + '</span></div>' +
+          '<span class="text-xs font-semibold ' + (s === 'Won' ? 'text-leaf' : 'text-ink/55') + '">' + moneyK(total) + '</span>' +
+        '</div>' +
+        '<div class="flex-1 px-2 pb-2 space-y-2">' +
+          (items.length ? items.map(function (l) { return card(l, now); }).join('') :
+            '<div class="h-24 grid place-items-center text-xs text-ink/35 border-2 border-dashed border-ink/10 rounded-xl">Drop leads here</div>') +
+        '</div></div>';
+    }).join('');
+  }
+
+  function scoreBadge(sc, big) {
+    var map = { Hot: 'bg-clay/12 text-clay border-clay/25', Warm: 'bg-amber-50 text-amber-700 border-amber-200', Cool: 'bg-sky-50 text-sky-700 border-sky-200' };
+    return '<span class="inline-flex items-center gap-0.5 rounded-full border font-bold ' + (big ? 'text-xs px-2 py-0.5' : 'text-[10.5px] px-1.5 py-[1px]') + ' ' + map[sc.label] + '" style="' + (sc.label === 'Hot' ? 'background:rgba(200,105,62,.12)' : '') + '">' + (sc.label === 'Hot' ? '🔥 ' : '') + sc.label + '</span>';
+  }
+  function staleBadge(st, big) {
+    if (!st) return '';
+    if (st.kind === 'red') return '<span class="inline-flex items-center gap-1.5 rounded-md bg-[#B9462B] text-white font-bold ' + (big ? 'text-xs px-2 py-1' : 'text-[11px] px-1.5 py-0.5') + ' shadow-sm"><span class="relative flex w-1.5 h-1.5"><span class="dot-ping absolute inline-flex h-full w-full rounded-full bg-white"></span><span class="relative inline-flex rounded-full w-1.5 h-1.5 bg-white"></span></span>' + st.label + '</span>';
+    return '<span class="inline-flex items-center gap-1 rounded-md bg-amber-100 text-amber-800 border border-amber-300 font-bold ' + (big ? 'text-xs px-2 py-1' : 'text-[11px] px-1.5 py-0.5') + '">⏰ ' + st.label + '</span>';
+  }
+  function typeChips(types, small) {
+    return types.map(function (t) { return '<span class="inline-block rounded-md bg-leaf/10 text-forest font-semibold ' + (small ? 'text-[10.5px] px-1.5 py-[1px]' : 'text-xs px-2 py-0.5') + '">' + esc(small ? TYPE_SHORT[t] : t) + '</span>'; }).join(' ');
+  }
+  function card(l, now) {
+    var sc = score(l), st = stale(l, now);
+    var amt = l.quoteAmount ? '<span class="font-bold text-ink">' + money(l.quoteAmount) + '</span>' : '<span class="text-ink/60">' + esc(l.budget || 'Budget n/a') + '</span>';
+    var border = st ? (st.kind === 'red' ? 'border-[#B9462B]/50' : 'border-amber-300') : 'border-ink/[.07]';
+    return '<article data-card="' + l.id + '" draggable="true" tabindex="0" class="group bg-white rounded-xl border ' + border + ' shadow-soft p-3 cursor-grab active:cursor-grabbing hover:shadow-lift hover:-translate-y-px transition focus:outline-none focus:ring-2 focus:ring-leaf/50' + (l.stage === 'Lost' ? ' opacity-75' : '') + '">' +
+      (st ? '<div class="mb-2">' + staleBadge(st) + '</div>' : '') +
+      '<div class="flex items-start justify-between gap-2">' +
+        '<div class="min-w-0"><div class="font-semibold text-[14px] leading-tight text-ink truncate">' + esc(l.name) + '</div>' +
+        '<div class="text-xs text-ink/55 mt-0.5 flex items-center gap-1"><svg class="w-3 h-3 shrink-0" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M5.05 4.05a7 7 0 119.9 9.9L10 18.9l-4.95-4.95a7 7 0 010-9.9zM10 11a2 2 0 100-4 2 2 0 000 4z" clip-rule="evenodd"/></svg>' + esc(l.town) + '</div></div>' +
+        avatar(l.estimator, 'sm') +
+      '</div>' +
+      '<div class="mt-2 flex flex-wrap gap-1">' + typeChips(l.types, true) + '</div>' +
+      '<div class="mt-2.5 flex items-center justify-between gap-2 text-xs">' + amt + scoreBadge(sc) + '</div>' +
+      '<div class="mt-2 pt-2 border-t border-ink/5 flex items-center justify-between text-[11px] text-ink/50">' +
+        '<span title="Source: ' + l.source + '">' + SOURCE_ICON[l.source] + ' ' + l.source + '</span>' +
+        (l.stage === 'Lost' && l.lostReason ? '<span>' + esc(l.lostReason) + '</span>' : l.stage === 'Site Visit' && l.visitDate ? '<span>📅 ' + fmtDate(parseISO(l.visitDate)) + '</span>' : '') +
+        '<span title="Created ' + fmtDateTime(l.createdAt) + '">' + ago(l.createdAt) + '</span>' +
+      '</div></article>';
+  }
+
+  /* ------------------------------------------------------------------ *
+   * Lead drawer
+   * ------------------------------------------------------------------ */
+  var drawerId = null;
+  var drawerUI = { panel: null, draft: '', copied: false };
+
+  function openDrawer(id, panel) {
+    var l = getLead(id); if (!l) return;
+    var isNew = !drawerId;
+    drawerId = id;
+    drawerUI = { panel: panel || null, draft: '', copied: false };
+    if (isNew) {
+      $('#drawer-root').innerHTML =
+        '<div class="fixed inset-0 z-40">' +
+          '<div id="drawer-overlay" class="drawer-overlay absolute inset-0 bg-ink/30 opacity-0"></div>' +
+          '<aside id="drawer-panel" role="dialog" aria-modal="true" class="drawer-panel absolute right-0 top-0 h-full w-full sm:max-w-[540px] bg-cream shadow-2xl flex flex-col translate-x-full"></aside>' +
+        '</div>';
+      $('#drawer-overlay').addEventListener('click', function () { closeDrawer(); });
+      requestAnimationFrame(function () { requestAnimationFrame(function () {
+        var o = $('#drawer-overlay'), p = $('#drawer-panel');
+        if (o) o.classList.remove('opacity-0'); if (p) p.classList.remove('translate-x-full');
+      }); });
+    }
+    renderDrawer(true);
+  }
+  function closeDrawer(instant) {
+    if (!drawerId) return;
+    drawerId = null;
+    var root = $('#drawer-root');
+    if (instant) { root.innerHTML = ''; return; }
+    var o = $('#drawer-overlay'), p = $('#drawer-panel');
+    if (o) o.classList.add('opacity-0'); if (p) p.classList.add('translate-x-full');
+    setTimeout(function () { if (!drawerId) root.innerHTML = ''; }, 280);
+  }
+
+  function followUp(l) {
+    var s = STAFF[l.estimator] || STAFF.derek, F = firstName(l.name), E = s.first, N = projectNoun(l.types), T = l.town;
+    var now = Date.now();
+    switch (l.stage) {
+      case 'New':
+        return 'Hi ' + F + ', this is ' + E + ' from Zehr\'s Flowers & Landscaping. Thanks for reaching out about your ' + N + ' project in ' + T + '! I\'d love to come out and take a look. Estimates are always free. Would sometime this week or next work for a quick site visit?';
+      case 'Contacted':
+        var d1 = addBizDays(now, 2), d2 = addBizDays(now, 4);
+        return 'Hi ' + F + ', it\'s ' + E + ' from Zehr\'s. Great talking with you about the ' + N + '. I\'d like to get out to your place in ' + T + ' to measure and talk through ideas. I have openings ' + DOW[new Date(d1).getDay()] + ' morning or ' + DOW[new Date(d2).getDay()] + ' afternoon. Does either of those work for you?';
+      case 'Site Visit':
+        var vd = parseISO(l.visitDate);
+        if (vd && startOfDay(vd) >= startOfDay(now))
+          return 'Hi ' + F + ', it\'s ' + E + ' from Zehr\'s. Just confirming I\'ll be out on ' + fmtDateLong(vd) + ' to look at your ' + N + '. If you have any photos or ideas you like, have them handy and we\'ll go through them together. See you then!';
+        return 'Hi ' + F + ', thanks again for having me out' + (vd ? ' on ' + fmtDateLong(vd) : '') + '. I\'m finishing up the design and pricing for your ' + N + ' and will have the quote over to you by ' + fmtDateLong(addBizDays(now, 2)) + '. Let me know if anything else comes to mind in the meantime.';
+      case 'Quote Sent':
+        return 'Hi ' + F + ', it\'s ' + E + ' from Zehr\'s. Just checking in on the ' + N + ' quote we sent on ' + fmtDate(l.quoteSentAt || now) + '. Happy to walk through options or adjust the design. Spring install slots are filling up, so if you\'d like to hold a spot, just let me know.';
+      case 'Won':
+        return 'Hi ' + F + ', thank you for choosing Zehr\'s for your ' + N + '! We\'re excited to get started. I\'ll be in touch to lock in your install date as soon as the spring schedule is set. Don\'t hesitate to reach out with any questions before then.';
+      case 'Lost':
+        var why = { 'Price': 'I understand the budget didn\'t line up this time', 'Timing': 'I know the timing wasn\'t right', 'Went with competitor': 'I understand you went another direction', 'No response': 'I know things get busy' }[l.lostReason] || 'I know you decided to hold off';
+        return 'Hi ' + F + ', it\'s ' + E + ' from Zehr\'s. ' + why + ' for your ' + N + ', and that\'s no problem at all. Whenever you\'re ready to revisit it, we\'d be glad to update your quote. Thanks for thinking of us!';
+    }
+    return '';
+  }
+
+  var ACT_ICON = { created: ['✦', '#3E6E8C'], routed: ['➜', '#1F4D2B'], score: ['★', '#C9A227'], stage: ['⇄', '#7A6BA8'], call: ['☎', '#4C8C4A'], visit: ['📅', '#C9A227'], quote: ['$', '#C8693E'], won: ['✓', '#4C8C4A'], lost: ['✕', '#8A8F8B'], note: ['✎', '#5B6B60'], assign: ['👤', '#3E6E8C'] };
+
+  function renderDrawer(resetScroll) {
+    var l = getLead(drawerId); var panel = $('#drawer-panel');
+    if (!l || !panel) { closeDrawer(true); return; }
+    var prevScroll = 0, body = $('#drawer-body');
+    if (body && !resetScroll) prevScroll = body.scrollTop;
+    var sc = score(l), st = stale(l), s = STAFF[l.estimator];
+    var stageIdx = STAGES.indexOf(l.stage);
+    var closed = l.stage === 'Won' || l.stage === 'Lost';
+    var ui = drawerUI;
+
+    function row(label, val) { return '<div class="flex gap-3 py-1.5"><dt class="w-24 shrink-0 text-xs font-semibold text-ink/45 pt-0.5">' + label + '</dt><dd class="text-sm text-ink flex-1 min-w-0">' + val + '</dd></div>'; }
+    function btn(id, label, icon, opts) {
+      opts = opts || {};
+      return '<button data-act="' + id + '" class="h-10 px-3 rounded-xl text-sm font-semibold flex items-center justify-center gap-1.5 transition ' +
+        (opts.primary ? 'bg-forest text-white hover:bg-forest/90 shadow-soft' : opts.danger ? 'bg-white text-ink/70 border border-ink/10 hover:border-ink/30' : opts.active ? 'bg-leaf/15 text-forest border border-leaf/40' : 'bg-white text-ink border border-ink/10 hover:border-leaf/60 hover:text-forest') +
+        '"><span class="text-base leading-none">' + icon + '</span>' + label + '</button>';
+    }
+
+    var actPanel = '';
+    if (ui.panel === 'visit') {
+      actPanel = '<div class="mt-2 p-3 rounded-xl bg-white border border-leaf/40 flex flex-wrap items-end gap-2">' +
+        '<label class="flex-1 min-w-[160px]"><span class="block text-xs font-semibold text-ink/55 mb-1">Site visit date</span>' +
+        '<input id="in-visit" type="date" value="' + esc(l.visitDate || isoDate(addBizDays(Date.now(), 2))) + '" class="w-full h-10 rounded-lg border border-ink/15 px-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-leaf/40"></label>' +
+        '<button data-act="visit-save" class="h-10 px-4 rounded-lg bg-forest text-white text-sm font-semibold">Schedule</button>' +
+        '<button data-act="panel-close" class="h-10 px-3 rounded-lg text-sm text-ink/60">Cancel</button></div>';
+    } else if (ui.panel === 'quote') {
+      actPanel = '<div class="mt-2 p-3 rounded-xl bg-white border border-leaf/40 flex flex-wrap items-end gap-2">' +
+        '<label class="flex-1 min-w-[160px]"><span class="block text-xs font-semibold text-ink/55 mb-1">Quote amount</span>' +
+        '<div class="relative"><span class="absolute left-3 top-2.5 text-sm text-ink/50">$</span><input id="in-quote" type="number" inputmode="decimal" min="0" step="50" placeholder="18400" value="' + (l.quoteAmount || '') + '" class="w-full h-10 rounded-lg border border-ink/15 pl-6 pr-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-leaf/40"></div></label>' +
+        '<button data-act="quote-save" class="h-10 px-4 rounded-lg bg-forest text-white text-sm font-semibold">Mark quote sent</button>' +
+        '<button data-act="panel-close" class="h-10 px-3 rounded-lg text-sm text-ink/60">Cancel</button></div>';
+    } else if (ui.panel === 'lost') {
+      actPanel = '<div class="mt-2 p-3 rounded-xl bg-white border border-ink/20 flex flex-wrap items-end gap-2">' +
+        '<label class="flex-1 min-w-[160px]"><span class="block text-xs font-semibold text-ink/55 mb-1">Why was it lost?</span>' +
+        '<select id="in-lost" class="w-full h-10 rounded-lg border border-ink/15 px-2.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-leaf/40">' +
+        LOST_REASONS.map(function (r) { return '<option' + (l.lostReason === r ? ' selected' : '') + '>' + r + '</option>'; }).join('') + '</select></label>' +
+        '<button data-act="lost-save" class="h-10 px-4 rounded-lg bg-ink text-white text-sm font-semibold">Mark lost</button>' +
+        '<button data-act="panel-close" class="h-10 px-3 rounded-lg text-sm text-ink/60">Cancel</button></div>';
+    }
+
+    var timeline = l.activity.slice().sort(function (a, b) { return b.t - a.t; }).map(function (a, i, arr) {
+      var ic = ACT_ICON[a.kind] || ['•', '#5B6B60'];
+      return '<li class="relative pl-9 pb-4">' +
+        (i < arr.length - 1 ? '<span class="absolute left-[13px] top-7 bottom-0 w-px bg-ink/10"></span>' : '') +
+        '<span class="absolute left-0 top-0 w-7 h-7 rounded-full grid place-items-center text-[12px] text-white font-bold" style="background:' + ic[1] + '">' + ic[0] + '</span>' +
+        '<div class="text-sm text-ink leading-snug">' + esc(a.text) + '</div>' +
+        '<div class="text-[11px] text-ink/45 mt-0.5">' + fmtDateTime(a.t) + ' · ' + agoLong(a.t) + '</div></li>';
+    }).join('');
+
+    panel.innerHTML =
+      // Header
+      '<div class="px-5 pt-5 pb-4 border-b border-ink/10 bg-white">' +
+        '<div class="flex items-start justify-between gap-3">' +
+          '<div class="min-w-0">' +
+            '<div class="flex items-center gap-2 flex-wrap mb-1"><span class="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-ink/60"><span class="w-2 h-2 rounded-full" style="background:' + STAGE_DOT[l.stage] + '"></span>' + l.stage + '</span>' + scoreBadge(sc, true) + staleBadge(st, true) + '</div>' +
+            '<h2 class="text-xl font-extrabold tracking-tight text-ink truncate">' + esc(l.name) + '</h2>' +
+            '<div class="text-sm text-ink/55">' + esc(l.town) + ' · ' + SOURCE_ICON[l.source] + ' ' + l.source + ' · ' + agoLong(l.createdAt) + '</div>' +
+          '</div>' +
+          '<button data-act="close" class="w-9 h-9 shrink-0 rounded-full hover:bg-ink/5 grid place-items-center text-2xl text-ink/50" aria-label="Close">×</button>' +
+        '</div>' +
+        // stage progress
+        '<div class="mt-4 flex items-center gap-1">' + STAGES.slice(0, 5).map(function (sg, i) {
+          var on = l.stage === 'Lost' ? false : i <= stageIdx;
+          return '<div class="flex-1"><div class="h-1.5 rounded-full ' + (on ? '' : 'bg-ink/10') + '" style="' + (on ? 'background:' + (l.stage === 'Won' ? '#4C8C4A' : '#1F4D2B') : '') + '"></div><div class="text-[10px] mt-1 font-semibold ' + (l.stage === sg ? 'text-forest' : 'text-ink/40') + '">' + sg + '</div></div>';
+        }).join('') + '</div>' +
+      '</div>' +
+      // Body
+      '<div id="drawer-body" class="flex-1 overflow-y-auto scroll-thin px-5 py-5 space-y-5">' +
+        (st ? '<div class="rounded-xl px-3.5 py-3 text-sm flex items-start gap-2.5 ' + (st.kind === 'red' ? 'bg-[#B9462B]/10 text-[#8E3520] border border-[#B9462B]/30' : 'bg-amber-50 text-amber-900 border border-amber-200') + '"><span class="text-base">' + (st.kind === 'red' ? '⚠️' : '⏰') + '</span><div><b>' + st.label + '.</b> ' + esc(st.why) + '.</div></div>' : '') +
+
+        // Assigned + score
+        '<div class="grid sm:grid-cols-2 gap-3">' +
+          '<div class="bg-white rounded-2xl border border-ink/10 p-3.5 shadow-sm">' +
+            '<div class="text-[11px] font-semibold uppercase tracking-wider text-ink/45 mb-2">Assigned to</div>' +
+            '<div class="flex items-center gap-2.5">' + avatar(l.estimator, 'md') +
+            '<select id="in-assign" class="flex-1 min-w-0 h-9 rounded-lg border border-ink/10 bg-cream/60 px-2 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-leaf/40">' +
+            STAFF_ORDER.map(function (k) { return '<option value="' + k + '"' + (l.estimator === k ? ' selected' : '') + '>' + STAFF[k].name + '</option>'; }).join('') + '</select></div>' +
+            '<div class="text-[11px] text-ink/50 mt-1.5 truncate">' + esc(s ? s.title : '') + '</div>' +
+          '</div>' +
+          '<div class="bg-white rounded-2xl border border-ink/10 p-3.5 shadow-sm">' +
+            '<div class="text-[11px] font-semibold uppercase tracking-wider text-ink/45 mb-2">Lead score · ' + sc.pts + ' pts</div>' +
+            '<div>' + scoreBadge(sc, true) + '</div>' +
+            '<div class="text-xs text-ink/65 mt-1.5 leading-snug">' + esc(sc.reason) + '</div>' +
+          '</div>' +
+        '</div>' +
+
+        // Quick actions
+        '<div>' +
+          '<div class="text-[11px] font-semibold uppercase tracking-wider text-ink/45 mb-2">Quick actions</div>' +
+          '<div class="grid grid-cols-2 sm:grid-cols-3 gap-2">' +
+            btn('call', 'Log call', '☎') +
+            btn('visit', 'Site visit', '📅', { active: ui.panel === 'visit' }) +
+            btn('quote', 'Quote sent', '$', { active: ui.panel === 'quote' }) +
+            btn('won', 'Mark won', '✓', { primary: l.stage !== 'Won' }) +
+            btn('lost', 'Mark lost', '✕', { danger: true, active: ui.panel === 'lost' }) +
+            btn('draft', 'Draft follow-up', '✉') +
+          '</div>' + actPanel +
+        '</div>' +
+
+        // Draft follow-up
+        (ui.draft ? '<div class="bg-white rounded-2xl border border-leaf/40 p-3.5 shadow-sm">' +
+          '<div class="flex items-center justify-between mb-2"><div class="text-[11px] font-semibold uppercase tracking-wider text-forest">Draft follow-up · ' + l.stage + ' template</div>' +
+          '<button data-act="copy" class="h-8 px-3 rounded-lg text-xs font-bold ' + (ui.copied ? 'bg-leaf text-white' : 'bg-forest text-white hover:bg-forest/90') + '">' + (ui.copied ? 'Copied ✓' : 'Copy') + '</button></div>' +
+          '<textarea id="draft-text" rows="5" class="w-full rounded-xl border border-ink/10 bg-cream/50 p-3 text-sm leading-relaxed focus:outline-none focus:ring-2 focus:ring-leaf/40">' + esc(ui.draft) + '</textarea>' +
+          '<div class="text-[11px] text-ink/45 mt-1">Paste into a text, email or Facebook message. Edit freely.</div></div>' : '') +
+
+        // Contact + project
+        '<div class="bg-white rounded-2xl border border-ink/10 p-4 shadow-sm">' +
+          '<div class="text-[11px] font-semibold uppercase tracking-wider text-ink/45 mb-1">Contact</div>' +
+          '<dl class="divide-y divide-ink/5">' +
+            row('Phone', '<a href="tel:' + esc(String(l.phone).replace(/[^\d+]/g, '')) + '" class="font-semibold text-forest hover:underline">📞 ' + esc(l.phone) + '</a>') +
+            row('Email', l.email ? '<a href="mailto:' + esc(l.email) + '" class="font-semibold text-forest hover:underline break-all">✉️ ' + esc(l.email) + '</a>' : '<span class="text-ink/40">Not provided</span>') +
+            row('Address', esc((l.address ? l.address + ', ' : '') + l.town + ', NY')) +
+            row('Source', SOURCE_ICON[l.source] + ' ' + esc(l.source) + (l.heard ? ' <span class="text-ink/45">· heard via ' + esc(l.heard) + '</span>' : '')) +
+          '</dl>' +
+        '</div>' +
+        '<div class="bg-white rounded-2xl border border-ink/10 p-4 shadow-sm">' +
+          '<div class="text-[11px] font-semibold uppercase tracking-wider text-ink/45 mb-2">Project</div>' +
+          '<div class="flex flex-wrap gap-1.5 mb-3">' + typeChips(l.types) + '</div>' +
+          (l.description ? '<p class="text-sm text-ink/80 leading-relaxed bg-cream/60 rounded-xl p-3 mb-2">“' + esc(l.description) + '”</p>' : '') +
+          '<dl class="divide-y divide-ink/5">' +
+            row('Budget', esc(l.budget || '—')) +
+            row('Timeline', esc(l.timeline || '—')) +
+            (l.visitDate ? row('Site visit', fmtDateLong(parseISO(l.visitDate))) : '') +
+            (l.quoteAmount ? row('Quote', '<b>' + money(l.quoteAmount) + '</b>' + (l.quoteSentAt ? ' <span class="text-ink/45">· sent ' + fmtDate(l.quoteSentAt) + '</span>' : '')) : '') +
+            (l.lostReason ? row('Lost reason', esc(l.lostReason)) : '') +
+          '</dl>' +
+        '</div>' +
+
+        // Notes
+        '<div class="bg-white rounded-2xl border border-ink/10 p-4 shadow-sm">' +
+          '<div class="flex items-center justify-between mb-2"><div class="text-[11px] font-semibold uppercase tracking-wider text-ink/45">Notes</div><span id="notes-status" class="text-[11px] text-leaf font-semibold opacity-0 transition">Saved</span></div>' +
+          '<textarea id="in-notes" rows="3" placeholder="Gate code, dog in the yard, prefers texts after 5…" class="w-full rounded-xl border border-ink/10 bg-cream/50 p-3 text-sm leading-relaxed focus:outline-none focus:ring-2 focus:ring-leaf/40">' + esc(l.notes || '') + '</textarea>' +
+        '</div>' +
+
+        // Timeline
+        '<div>' +
+          '<div class="text-[11px] font-semibold uppercase tracking-wider text-ink/45 mb-3">Activity</div>' +
+          '<ol>' + timeline + '</ol>' +
+        '</div>' +
+      '</div>';
+
+    var nb = $('#drawer-body'); if (nb) nb.scrollTop = prevScroll;
+
+    // Bind
+    panel.onclick = function (e) {
+      var b = e.target.closest && e.target.closest('[data-act]'); if (!b) return;
+      drawerAction(l, b.getAttribute('data-act'));
+    };
+    $('#in-assign').addEventListener('change', function (e) {
+      var to = e.target.value; if (to === l.estimator) return;
+      var from = STAFF[l.estimator];
+      l.estimator = to;
+      act(l, 'assign', 'Reassigned from ' + (from ? from.name : '—') + ' to ' + STAFF[to].name);
+      if (drawerUI.draft) drawerUI.draft = followUp(l);
+      commit();
+    });
+    var notes = $('#in-notes'), nt, notesAtFocus = l.notes || '';
+    notes.addEventListener('focus', function () { notesAtFocus = l.notes || ''; });
+    notes.addEventListener('input', function () {
+      clearTimeout(nt);
+      nt = setTimeout(function () {
+        l.notes = notes.value; save();
+        var ns = $('#notes-status'); if (ns) { ns.classList.remove('opacity-0'); setTimeout(function () { ns.classList.add('opacity-0'); }, 1200); }
+      }, 350);
+    });
+    notes.addEventListener('blur', function () {
+      clearTimeout(nt);
+      l.notes = notes.value;
+      if ((l.notes || '').trim() !== (notesAtFocus || '').trim() && l.notes.trim()) {
+        var snip = l.notes.trim(); if (snip.length > 90) snip = snip.slice(0, 90) + '…';
+        act(l, 'note', 'Note: ' + snip);
+        save();
+        // re-render timeline without stealing focus from whatever was clicked next
+        setTimeout(function () { if (drawerId === l.id && document.activeElement && document.activeElement.id !== 'draft-text') renderDrawer(); updateBoardIfVisible(); }, 0);
+      } else { save(); }
+    });
+    var dt = $('#draft-text'); if (dt) dt.addEventListener('input', function () { drawerUI.draft = dt.value; drawerUI.copied = false; });
+    if (ui.panel === 'quote') { var iq = $('#in-quote'); if (iq) setTimeout(function () { iq.focus(); }, 300); }
+  }
+  function updateBoardIfVisible() { if (currentRoute === 'board') updateBoard(); }
+
+  function drawerAction(l, a) {
+    var now = Date.now();
+    switch (a) {
+      case 'close': closeDrawer(); return;
+      case 'panel-close': drawerUI.panel = null; renderDrawer(); return;
+      case 'call':
+        var first = !l.firstContactAt;
+        act(l, 'call', 'Call logged by ' + STAFF[l.estimator].first + (first ? ' (first contact, ' + fmtHours((now - l.createdAt) / H) + ' after inquiry)' : ''), now);
+        if (first) l.firstContactAt = now;
+        if (l.stage === 'New') setStage(l, 'Contacted', 'call logged');
+        commit(); toast('Call logged for <b>' + esc(shortName(l.name)) + '</b>', { ms: 2500 });
+        return;
+      case 'visit': drawerUI.panel = drawerUI.panel === 'visit' ? null : 'visit'; renderDrawer(); return;
+      case 'quote': drawerUI.panel = drawerUI.panel === 'quote' ? null : 'quote'; renderDrawer(); return;
+      case 'lost': drawerUI.panel = drawerUI.panel === 'lost' ? null : 'lost'; renderDrawer(); return;
+      case 'visit-save':
+        var v = $('#in-visit').value; if (!v) return;
+        l.visitDate = v;
+        act(l, 'visit', 'Site visit scheduled for ' + fmtDateLong(parseISO(v)), now);
+        if (STAGES.indexOf(l.stage) < 2 || l.stage === 'Lost') setStage(l, 'Site Visit', 'visit scheduled');
+        drawerUI.panel = null; if (drawerUI.draft) drawerUI.draft = followUp(l);
+        commit(); return;
+      case 'quote-save':
+        var q = parseFloat(String($('#in-quote').value).replace(/[^\d.]/g, ''));
+        if (!q || q <= 0) { $('#in-quote').classList.add('ring-2', 'ring-clay'); $('#in-quote').focus(); return; }
+        l.quoteAmount = Math.round(q); l.quoteSentAt = now;
+        act(l, 'quote', 'Quote sent: ' + money(l.quoteAmount), now);
+        if (l.stage !== 'Quote Sent') setStage(l, 'Quote Sent', 'quote sent');
+        drawerUI.panel = null; if (drawerUI.draft) drawerUI.draft = followUp(l);
+        commit(); return;
+      case 'won':
+        if (l.stage === 'Won') return;
+        act(l, 'won', 'Marked won' + (l.quoteAmount ? ' at ' + money(l.quoteAmount) : ''), now);
+        setStage(l, 'Won', 'deal closed');
+        drawerUI.panel = null; if (drawerUI.draft) drawerUI.draft = followUp(l);
+        commit(); toast('🎉 <b>' + esc(shortName(l.name)) + '</b> marked won' + (l.quoteAmount ? ' · ' + money(l.quoteAmount) : ''), { ms: 3000 });
+        return;
+      case 'lost-save':
+        var r = $('#in-lost').value;
+        l.lostReason = r;
+        act(l, 'lost', 'Marked lost (reason: ' + r + ')', now);
+        if (l.stage !== 'Lost') setStage(l, 'Lost', 'reason: ' + r);
+        l.lostReason = r;
+        drawerUI.panel = null; if (drawerUI.draft) drawerUI.draft = followUp(l);
+        commit(); return;
+      case 'draft':
+        drawerUI.draft = followUp(l); drawerUI.copied = false; renderDrawer();
+        var dt = $('#draft-text'); if (dt) dt.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+        return;
+      case 'copy':
+        var txt = ($('#draft-text') || {}).value || drawerUI.draft;
+        copyText(txt, function () { drawerUI.copied = true; renderDrawer(); });
+        return;
+    }
+  }
+  function copyText(txt, done) {
+    function fallback() {
+      try { var ta = $('#draft-text'); ta.focus(); ta.select(); document.execCommand('copy'); } catch (e) {}
+      done();
+    }
+    try {
+      if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(txt).then(done, fallback);
+      else fallback();
+    } catch (e) { fallback(); }
+  }
+
+  /* ------------------------------------------------------------------ *
+   * Screen: Public request form
+   * ------------------------------------------------------------------ */
+  var form = null;
+  function blankForm() { return { name: '', phone: '', email: '', town: '', types: [], description: '', budget: '', timeline: '', heard: '', photo: null }; }
+
+  function renderForm() {
+    form = blankForm();
+    var inputCls = 'w-full h-12 rounded-xl border border-ink/15 bg-white px-3.5 text-base text-ink placeholder:text-ink/35 focus:outline-none focus:ring-2 focus:ring-leaf/40 focus:border-leaf';
+    function label(t, req, id) { return '<label for="' + (id || '') + '" class="block text-sm font-semibold text-ink mb-1.5">' + t + (req ? ' <span class="text-clay">*</span>' : '') + '</label>'; }
+    function chips(group, opts, multi) {
+      return '<div class="flex flex-wrap gap-2" data-group="' + group + '" role="' + (multi ? 'group' : 'radiogroup') + '">' + opts.map(function (o) {
+        return '<button type="button" data-val="' + esc(o) + '" aria-pressed="false" class="chip px-3.5 py-2 rounded-full border border-ink/15 bg-white text-sm font-medium text-ink/80 hover:border-leaf transition">' + esc(o) + '</button>';
+      }).join('') + '</div>';
+    }
+    function err(k) { return '<p data-err="' + k + '" class="hidden text-xs text-clay font-semibold mt-1.5"></p>'; }
+
+    $('#view').innerHTML =
+      '<section class="relative">' +
+        '<div class="absolute inset-x-0 top-0 h-56 bg-gradient-to-b from-forest/[.08] to-transparent pointer-events-none"></div>' +
+        '<div class="relative max-w-2xl mx-auto px-4 pt-8 sm:pt-12 pb-12" id="form-wrap">' +
+          '<div class="text-center mb-7">' +
+            '<span class="inline-flex items-center gap-1.5 text-xs font-bold text-forest bg-leaf/15 rounded-full px-3 py-1 mb-3">🌱 Free estimate · No obligation</span>' +
+            '<h1 class="text-[28px] sm:text-4xl font-extrabold tracking-tight text-ink leading-tight">Request a Free Landscape Estimate</h1>' +
+            '<p class="text-ink/60 mt-2">Serving Lewis County and the North Country since 1984.</p>' +
+          '</div>' +
+          '<form id="req-form" novalidate class="bg-white rounded-3xl shadow-soft border border-ink/10 p-5 sm:p-8 space-y-6">' +
+            '<div class="grid sm:grid-cols-2 gap-4">' +
+              '<div>' + label('Name', true, 'r-name') + '<input id="r-name" autocomplete="name" class="' + inputCls + '" placeholder="Sarah Kellogg">' + err('name') + '</div>' +
+              '<div>' + label('Phone', true, 'r-phone') + '<input id="r-phone" type="tel" inputmode="tel" autocomplete="tel" class="' + inputCls + '" placeholder="(315) 555-0100">' + err('phone') + '</div>' +
+            '</div>' +
+            '<div class="grid sm:grid-cols-2 gap-4">' +
+              '<div>' + label('Email', false, 'r-email') + '<input id="r-email" type="email" inputmode="email" autocomplete="email" class="' + inputCls + '" placeholder="you@example.com"></div>' +
+              '<div>' + label('Town', true, 'r-town') + '<select id="r-town" class="' + inputCls + ' pr-8"><option value="">Choose your town</option>' + TOWNS.map(function (t) { return '<option>' + t + '</option>'; }).join('') + '</select>' + err('town') + '</div>' +
+            '</div>' +
+            '<div>' + label('What kind of project?', true) + '<p class="text-xs text-ink/50 -mt-1 mb-2.5">Pick all that apply.</p>' + chips('types', TYPES, true) + err('types') + '</div>' +
+            '<div>' + label('Tell us about your project', false, 'r-desc') + '<textarea id="r-desc" rows="4" class="w-full rounded-xl border border-ink/15 bg-white p-3.5 text-base placeholder:text-ink/35 focus:outline-none focus:ring-2 focus:ring-leaf/40 focus:border-leaf" placeholder="e.g. Paver patio and fire pit off the back deck, about 400 sq ft"></textarea></div>' +
+            '<div>' + label('Budget range') + chips('budget', BUDGETS.map(function (b) { return b.k; })) + '</div>' +
+            '<div>' + label('Timeline') + chips('timeline', TIMELINES) + '</div>' +
+            '<div class="grid sm:grid-cols-2 gap-4 items-start">' +
+              '<div>' + label('How did you hear about us?', false, 'r-heard') + '<select id="r-heard" class="' + inputCls + ' pr-8"><option value="">Select one</option>' + HEARD.map(function (h) { return '<option>' + h + '</option>'; }).join('') + '</select></div>' +
+              '<div>' + label('Photo of the area', false) +
+                '<label for="r-photo" id="photo-drop" class="flex items-center gap-3 h-12 px-3.5 rounded-xl border-2 border-dashed border-ink/15 bg-cream/50 cursor-pointer hover:border-leaf text-sm text-ink/60">' +
+                  '<svg class="w-5 h-5 text-leaf shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5V18a2.25 2.25 0 002.25 2.25h13.5A2.25 2.25 0 0021 18v-1.5M7.5 9L12 4.5 16.5 9M12 4.5V15"/></svg>' +
+                  '<span id="photo-label" class="truncate">Optional · tap to add</span></label>' +
+                '<input id="r-photo" type="file" accept="image/*" class="sr-only">' +
+              '</div>' +
+            '</div>' +
+            '<div id="photo-preview" class="hidden"></div>' +
+            '<button type="submit" class="w-full h-14 rounded-2xl bg-forest text-white text-base font-bold shadow-soft hover:bg-forest/90 active:scale-[.99] transition flex items-center justify-center gap-2">Request my free estimate <span aria-hidden="true">→</span></button>' +
+            '<p class="text-center text-xs text-ink/45">A designer will call you within 1 business day. We never share your information.</p>' +
+          '</form>' +
+        '</div>' +
+      '</section>';
+
+    // chips
+    $$('[data-group]').forEach(function (g) {
+      var group = g.getAttribute('data-group'), multi = group === 'types';
+      g.addEventListener('click', function (e) {
+        var b = e.target.closest('.chip'); if (!b) return;
+        var v = b.getAttribute('data-val');
+        if (multi) {
+          var i = form.types.indexOf(v);
+          if (i === -1) form.types.push(v); else form.types.splice(i, 1);
+          hideErr('types');
+        } else {
+          form[group] = form[group] === v ? '' : v;
+        }
+        $$('.chip', g).forEach(function (c) {
+          var val = c.getAttribute('data-val');
+          var on = multi ? form.types.indexOf(val) !== -1 : form[group] === val;
+          c.classList.toggle('chip-on', on); c.setAttribute('aria-pressed', on ? 'true' : 'false');
+        });
+      });
+    });
+    ['name', 'phone', 'town'].forEach(function (k) {
+      var el = $('#r-' + k); el.addEventListener(k === 'town' ? 'change' : 'input', function () { hideErr(k); el.classList.remove('border-clay'); });
+    });
+    // photo preview (not stored)
+    $('#r-photo').addEventListener('change', function (e) {
+      var f = e.target.files && e.target.files[0]; var pv = $('#photo-preview');
+      if (!f) { pv.classList.add('hidden'); pv.innerHTML = ''; return; }
+      var url = URL.createObjectURL(f);
+      $('#photo-label').textContent = f.name;
+      pv.classList.remove('hidden');
+      pv.innerHTML = '<div class="relative rounded-2xl overflow-hidden border border-ink/10 bg-cream"><img src="' + url + '" alt="Preview" class="w-full max-h-72 object-cover">' +
+        '<button type="button" id="photo-remove" class="absolute top-2 right-2 bg-white/90 rounded-full px-2.5 py-1 text-xs font-semibold shadow">Remove</button>' +
+        '<div class="absolute bottom-0 inset-x-0 bg-gradient-to-t from-ink/60 to-transparent text-white text-[11px] px-3 py-2">Preview only · photos aren\'t stored in this demo</div></div>';
+      $('#photo-remove').addEventListener('click', function () { $('#r-photo').value = ''; pv.classList.add('hidden'); pv.innerHTML = ''; $('#photo-label').textContent = 'Optional · tap to add'; URL.revokeObjectURL(url); });
+    });
+
+    $('#req-form').addEventListener('submit', function (e) {
+      e.preventDefault();
+      form.name = $('#r-name').value.trim();
+      form.phone = $('#r-phone').value.trim();
+      form.email = $('#r-email').value.trim();
+      form.town = $('#r-town').value;
+      form.description = $('#r-desc').value.trim();
+      form.heard = $('#r-heard').value;
+      var bad = [];
+      if (!form.name) bad.push(['name', 'Please tell us your name.']);
+      if (form.phone.replace(/\D/g, '').length < 7) bad.push(['phone', 'Please enter a phone number we can reach you at.']);
+      if (!form.town) bad.push(['town', 'Please choose your town.']);
+      if (!form.types.length) bad.push(['types', 'Pick at least one project type.']);
+      if (bad.length) {
+        bad.forEach(function (b) { showErr(b[0], b[1]); var el = $('#r-' + b[0]); if (el) el.classList.add('border-clay'); });
+        var firstBad = bad[0][0] === 'types' ? $('[data-group="types"]') : $('#r-' + bad[0][0]);
+        if (firstBad) { firstBad.scrollIntoView({ block: 'center', behavior: 'smooth' }); if (firstBad.focus && bad[0][0] !== 'types') firstBad.focus({ preventScroll: true }); }
+        return;
+      }
+      submitLead();
+    });
+  }
+  function showErr(k, msg) { var p = document.querySelector('[data-err="' + k + '"]'); if (p) { p.textContent = msg; p.classList.remove('hidden'); } }
+  function hideErr(k) { var p = document.querySelector('[data-err="' + k + '"]'); if (p) p.classList.add('hidden'); }
+
+  function submitLead() {
+    var now = Date.now();
+    var types = TYPES.filter(function (t) { return form.types.indexOf(t) !== -1; }); // keep canonical order
+    var r = route(types);
+    var l = {
+      id: uid(), name: form.name, phone: form.phone, email: form.email, town: form.town, address: '',
+      types: types, description: form.description, budget: form.budget, timeline: form.timeline, heard: form.heard,
+      source: 'Website', stage: 'New', createdAt: now, stageAt: now, estimator: r.to, notes: '', activity: [],
+      quoteAmount: null, quoteSentAt: null, visitDate: null, firstContactAt: null, closedAt: null, lostReason: null
+    };
+    act(l, 'created', 'Request submitted via website form' + (form.heard ? ' (heard about us: ' + form.heard + ')' : ''), now);
+    act(l, 'routed', 'Auto-routed to ' + STAFF[r.to].name + ' (rule: ' + r.rule + ')', now);
+    var sc = score(l);
+    act(l, 'score', 'Scored ' + sc.label + ' (' + sc.pts + ' pts): ' + sc.reason.split(': ')[1], now);
+    var fresh = load(); if (fresh) state = fresh; // merge with any changes from other tabs
+    state.leads.push(l);
+    save();
+    flashId = l.id;
+    renderThanks(l);
+  }
+
+  function renderThanks(l) {
+    var s = STAFF[l.estimator], sc = score(l);
+    $('#form-wrap').innerHTML =
+      '<div class="bg-white rounded-3xl shadow-soft border border-ink/10 p-6 sm:p-10 text-center toast-in">' +
+        '<div class="mx-auto w-16 h-16 rounded-full bg-leaf/15 grid place-items-center mb-4"><svg class="w-8 h-8 text-leaf" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg></div>' +
+        '<h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight">Thanks, ' + esc(firstName(l.name)) + '!</h1>' +
+        '<p class="text-ink/70 mt-2 text-base sm:text-lg"><b class="text-forest">' + esc(s.first) + '</b> will call you within 1 business day.</p>' +
+        '<div class="mt-6 mx-auto max-w-sm flex items-center gap-3 text-left rounded-2xl border border-ink/10 bg-cream/70 p-4">' + avatar(l.estimator, 'lg') +
+          '<div class="min-w-0"><div class="font-bold text-ink">' + esc(s.name) + '</div><div class="text-xs text-ink/60 leading-snug">' + esc(s.title) + '</div></div></div>' +
+        '<div class="mt-5 mx-auto max-w-sm text-left text-sm text-ink/70 rounded-2xl border border-ink/10 p-4 space-y-1.5">' +
+          '<div class="text-[11px] font-semibold uppercase tracking-wider text-ink/45 mb-1">Your request</div>' +
+          '<div class="flex flex-wrap gap-1.5">' + typeChips(l.types) + '</div>' +
+          '<div>📍 ' + esc(l.town) + (l.budget ? ' · ' + esc(l.budget) : '') + (l.timeline ? ' · ' + esc(l.timeline) : '') + '</div>' +
+        '</div>' +
+        '<div class="mt-7 flex flex-col sm:flex-row gap-2 justify-center">' +
+          '<a href="#/board" class="h-12 px-5 rounded-xl bg-forest text-white font-bold grid place-items-center shadow-soft hover:bg-forest/90">View in office board →</a>' +
+          '<button id="another" class="h-12 px-5 rounded-xl border border-ink/15 font-semibold text-ink/70 hover:bg-ink/5">Submit another request</button>' +
+        '</div>' +
+        '<p class="mt-4 text-[11px] text-ink/40">Demo: routed by project type · scored ' + sc.label + ' (' + sc.pts + ' pts)</p>' +
+      '</div>';
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    $('#another').addEventListener('click', function () { flashId = null; renderForm(); });
+  }
+
+  /* ------------------------------------------------------------------ *
+   * Screen: Commercial (Phase 2 teaser)
+   * ------------------------------------------------------------------ */
+  function renderCommercial() {
+    var CHECK = ['Bid submitted', 'Sub agreement', 'Insurance cert', 'Certified payroll', 'Utilization report'];
+    var rows = [
+      { prime: 'Prime Contractor A', agency: 'NYS Thruway Authority', no: 'DEMO-TA-2614', scope: 'Hydroseeding & erosion control matting, interchange slopes', value: 142800, window: 'Aug 4 – Sep 26, 2026', done: 5, billed: 142800, ret: 7140, status: 'Complete' },
+      { prime: 'Prime Contractor B', agency: 'NYSDOT Region 7', no: 'DEMO-D7-27031', scope: 'Silt sock & inlet protection, highway reconstruction', value: 64250, window: 'Apr 21 – Jul 15, 2027', done: 3, billed: 0, ret: 0, status: 'Awarded' },
+      { prime: 'Prime Contractor C', agency: 'NYSDOT Region 2', no: 'DEMO-D2-26118', scope: 'Erosion control blanket & hydroseed, slope stabilization', value: 97600, window: 'Sep 8 – Oct 31, 2026', done: 4, billed: 73200, ret: 3660, status: 'In progress' },
+      { prime: 'Prime Contractor D', agency: 'Lewis County DPW', no: 'DEMO-LC-2709', scope: 'Topsoil, seed & mulch, bridge replacement approaches', value: 38900, window: 'May 12 – Jun 6, 2027', done: 2, billed: 0, ret: 0, status: 'Awarded' },
+      { prime: 'Prime Contractor E', agency: 'Jefferson County Highway Dept.', no: 'DEMO-JC-2722', scope: 'Silt fence & stabilized construction entrance', value: 21350, window: 'Jun 2 – Jun 20, 2027', done: 1, billed: 0, ret: 0, status: 'Bid' }
+    ];
+    var total = rows.reduce(function (a, r) { return a + r.value; }, 0);
+    var billed = rows.reduce(function (a, r) { return a + r.billed; }, 0);
+    var ret = rows.reduce(function (a, r) { return a + r.ret; }, 0);
+    var open = rows.reduce(function (a, r) { return a + (5 - r.done); }, 0);
+    var statusCls = { 'Complete': 'bg-leaf/15 text-forest', 'In progress': 'bg-sky-50 text-sky-700', 'Awarded': 'bg-amber-50 text-amber-700', 'Bid': 'bg-ink/5 text-ink/60' };
+    function tile(l, v, s) { return '<div class="bg-white rounded-2xl border border-ink/10 shadow-soft p-4"><div class="text-[11px] font-semibold uppercase tracking-wider text-ink/50">' + l + '</div><div class="mt-1 text-2xl font-extrabold tracking-tight">' + v + '</div><div class="text-xs text-ink/55 mt-1">' + s + '</div></div>'; }
+
+    $('#view').innerHTML =
+      '<section class="max-w-[1600px] mx-auto px-4 sm:px-6 py-6">' +
+        '<div class="flex items-end justify-between flex-wrap gap-3 mb-4">' +
+          '<div><span class="inline-block text-[11px] font-bold uppercase tracking-wider text-clay bg-clay/10 rounded-full px-2.5 py-0.5 mb-2">Phase 2 preview</span>' +
+          '<h1 class="text-2xl sm:text-[28px] font-extrabold tracking-tight">Commercial &amp; Public Bids <span class="text-ink/40 font-bold">(coming in Phase 2)</span></h1></div>' +
+        '</div>' +
+        '<div class="rounded-2xl border border-clay/30 bg-clay/[.07] px-4 py-3 mb-5 flex items-start gap-3 text-sm">' +
+          '<span class="text-lg leading-none">🚧</span><div><b class="text-ink">Illustrative data.</b> <span class="text-ink/75">Track primes, contract numbers, install windows, MWBE/DBE paperwork and billing in one place.</span></div></div>' +
+        '<div class="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-5">' +
+          tile('Active subcontracts', rows.length, 'with 5 prime contractors') +
+          tile('Sub value', moneyK(total), 'awarded + bid') +
+          tile('Billed to date', moneyK(billed), Math.round(billed / total * 100) + '% of sub value') +
+          tile('Retainage held', money(ret), open + ' compliance items open') +
+        '</div>' +
+        '<div class="bg-white rounded-2xl border border-ink/10 shadow-soft overflow-hidden">' +
+          '<div class="overflow-x-auto scroll-thin"><table class="w-full min-w-[1100px] text-sm">' +
+            '<thead><tr class="bg-sand/60 text-left text-[11px] uppercase tracking-wider text-ink/55">' +
+              ['Prime Contractor', 'Agency', 'Contract #', 'Zehr\'s Scope', 'Sub Value', 'Install Window', 'Compliance', 'Billed / Retainage'].map(function (h, i) { return '<th class="px-4 py-3 font-semibold' + (i === 4 || i === 7 ? ' text-right' : '') + '">' + h + '</th>'; }).join('') +
+            '</tr></thead><tbody class="divide-y divide-ink/5">' +
+            rows.map(function (r) {
+              var pct = r.done / 5 * 100;
+              return '<tr class="hover:bg-cream/60 align-top">' +
+                '<td class="px-4 py-3.5"><div class="font-semibold">' + r.prime + '</div><span class="inline-block mt-1 text-[10.5px] font-bold rounded-full px-2 py-[1px] ' + statusCls[r.status] + '">' + r.status + '</span></td>' +
+                '<td class="px-4 py-3.5 text-ink/75">' + r.agency + '</td>' +
+                '<td class="px-4 py-3.5 font-mono text-xs text-ink/70">' + r.no + '</td>' +
+                '<td class="px-4 py-3.5 text-ink/80 max-w-[260px]">' + r.scope + '</td>' +
+                '<td class="px-4 py-3.5 text-right font-semibold tabular-nums">' + money(r.value) + '</td>' +
+                '<td class="px-4 py-3.5 text-ink/75 whitespace-nowrap">' + r.window + '</td>' +
+                '<td class="px-4 py-3.5 w-[220px]"><div class="flex items-center gap-2"><div class="flex-1 h-2 rounded-full bg-ink/10 overflow-hidden"><div class="h-full rounded-full" style="width:' + pct + '%;background:' + (r.done === 5 ? '#4C8C4A' : r.done >= 3 ? '#1F4D2B' : '#C8693E') + '"></div></div><span class="text-xs font-bold text-ink/60 tabular-nums">' + r.done + '/5</span></div>' +
+                  '<div class="mt-1.5 flex flex-wrap gap-x-2 gap-y-0.5">' + CHECK.map(function (c, i) { return '<span class="text-[10.5px] ' + (i < r.done ? 'text-forest' : 'text-ink/35') + '">' + (i < r.done ? '✓' : '○') + ' ' + c + '</span>'; }).join('') + '</div></td>' +
+                '<td class="px-4 py-3.5 text-right tabular-nums whitespace-nowrap"><div class="font-semibold">' + (r.billed ? money(r.billed) : '<span class="text-ink/35">$0</span>') + '</div><div class="text-xs text-ink/50">' + (r.ret ? money(r.ret) + ' retained (5%)' : 'No retainage yet') + '</div></td>' +
+              '</tr>';
+            }).join('') +
+          '</tbody></table></div>' +
+        '</div>' +
+        '<p class="text-xs text-ink/45 mt-3">All prime contractor names, contract numbers and amounts above are made up for illustration.</p>' +
+      '</section>';
+  }
+
+  /* ------------------------------------------------------------------ *
+   * Cross-tab live updates
+   * ------------------------------------------------------------------ */
+  window.addEventListener('storage', function (e) {
+    if (e.key !== KEY && e.key !== null) return;
+    var before = {}; state.leads.forEach(function (l) { before[l.id] = true; });
+    var next = load();
+    if (!next) { state = seed(); save(); }
+    else state = next;
+    var added = state.leads.filter(function (l) { return !before[l.id]; });
+    // A full reseed replaces every id; don't spam toasts for that.
+    var isReset = added.length > 3;
+    if (currentRoute === 'board') updateBoard();
+    if (drawerId) {
+      if (!getLead(drawerId)) closeDrawer(true);
+      else if (!(document.activeElement && /^(in-notes|draft-text|in-quote|in-visit)$/.test(document.activeElement.id))) renderDrawer();
+    }
+    if (isReset) { toast('Demo data was reset in another tab', { ms: 2500 }); return; }
+    added.forEach(function (l, i) {
+      setTimeout(function () { announceLead(l); if (currentRoute === 'board') pulseCard(l.id); }, i * 200);
+    });
+  });
+
+  /* ------------------------------------------------------------------ *
+   * Global bindings
+   * ------------------------------------------------------------------ */
+  $('#reset-demo').addEventListener('click', function () {
+    if (!window.confirm('Reset the demo? This restores the 18 sample leads and clears anything added.')) return;
+    state = seed(); save();
+    filters = { q: '', est: '', type: '', source: '', attention: false };
+    flashId = null;
+    if (location.hash !== '#/board') location.hash = '#/board'; else render();
+    toast('Demo reset · 18 sample leads restored', { ms: 2500 });
+  });
+  document.addEventListener('click', function () { var p = $('#routing-pop'); if (p) p.classList.add('hidden'); });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') { var p = $('#routing-pop'); if (p && !p.classList.contains('hidden')) { p.classList.add('hidden'); return; } if (drawerId) closeDrawer(); }
+  });
+  window.addEventListener('hashchange', render);
+  // keep ages and stale flags fresh while the board sits open
+  setInterval(function () { if (currentRoute === 'board' && !dragId) updateBoard(); }, 60000);
+
+  init();
+  render();
+})();
+</script>
+</body>
+</html>
