@@ -44,7 +44,8 @@
   .drawer-overlay { transition: opacity .25s ease; }
   .col-drop { background: rgba(76,140,74,.10) !important; border-color: rgba(76,140,74,.55) !important; }
   .dragging { opacity: .45; transform: rotate(1deg); }
-  .chip-on { background: #1F4D2B; color: #fff; border-color: #1F4D2B; }
+  .chip.chip-on { background: #1F4D2B !important; color: #fff !important; border-color: #1F4D2B !important; box-shadow: 0 1px 2px rgba(30,36,32,.15); }
+  .chip.chip-on::before { content: '✓ '; font-weight: 700; }
   input[type=date]::-webkit-calendar-picker-indicator { opacity: .6; cursor: pointer; }
   [x-cloak] { display: none; }
 </style>
@@ -62,6 +63,11 @@
           <span class="flex items-center gap-2 text-xs text-ink/60 font-medium">Lead Pipeline <span class="px-1.5 py-[1px] rounded-full bg-clay/15 text-clay text-[10px] font-bold tracking-wider">DEMO</span></span>
         </span>
       </a>
+      <button id="search-open" type="button" class="md:flex-1 md:max-w-md md:mx-6 h-10 w-full flex items-center gap-2.5 px-3.5 rounded-xl border border-ink/10 bg-white text-sm text-ink/45 shadow-sm hover:border-leaf/60 hover:text-ink/60 transition">
+        <svg class="w-4 h-4 text-leaf shrink-0" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M8 4a4 4 0 100 8 4 4 0 000-8zM2 8a6 6 0 1110.89 3.476l4.817 4.817a1 1 0 01-1.414 1.414l-4.816-4.816A6 6 0 012 8z" clip-rule="evenodd"/></svg>
+        <span class="flex-1 text-left truncate">Search any job: name, town, address, notes</span>
+        <kbd id="kbd-hint" class="hidden sm:inline-flex items-center px-1.5 h-5 rounded-md border border-ink/15 bg-cream text-[11px] font-semibold text-ink/55">Ctrl K</kbd>
+      </button>
       <nav class="flex items-center gap-1 overflow-x-auto scroll-thin -mx-1 px-1">
         <a data-nav="board" href="#/board" class="nav-link whitespace-nowrap px-3 py-1.5 rounded-lg text-sm font-semibold">Board</a>
         <a data-nav="request" href="#/request" class="nav-link whitespace-nowrap px-3 py-1.5 rounded-lg text-sm font-semibold">Request Form</a>
@@ -86,7 +92,7 @@
   /* ------------------------------------------------------------------ *
    * Constants
    * ------------------------------------------------------------------ */
-  var KEY = 'zehrs_demo_v1';
+  var KEY = 'zehrs_demo_v2';
   var H = 36e5, D = 24 * H;
   var STAGES = ['New', 'Contacted', 'Site Visit', 'Quote Sent', 'Won', 'Lost'];
   var STAGE_DOT = { 'New': '#3E6E8C', 'Contacted': '#7A6BA8', 'Site Visit': '#C9A227', 'Quote Sent': '#C8693E', 'Won': '#4C8C4A', 'Lost': '#8A8F8B' };
@@ -205,6 +211,23 @@
   }
   function value(l) { if (l.quoteAmount) return l.quoteAmount; var b = budgetObj(l.budget); return b ? b.mid : 0; }
   function act(l, kind, text, t) { l.activity.push({ t: t || Date.now(), kind: kind, text: text }); }
+  var SV_CONDITIONS = [['Slope', 'Slope', ['Flat', 'Gentle', 'Steep']], ['Drainage', 'Drainage', ['Good', 'Fair', 'Poor']], ['Sun', 'Sun / shade', ['Full sun', 'Part shade', 'Full shade']], ['Access', 'Equipment access', ['Easy', 'Tight', 'Hand-carry only']]];
+  var MATERIALS = ['Belgard pavers', 'Wall block', 'Mulch', 'Topsoil', 'Plants'];
+  function svSummary(v) {
+    var p = [];
+    if (+v.sqft) p.push(v.sqft + ' sq ft');
+    if (+v.linft) p.push(v.linft + ' linear ft');
+    if (v.materials && v.materials.length) p.push(v.materials.join(', '));
+    return p.join(' · ') || 'notes only';
+  }
+  function lastName(n) { var p = String(n || '').trim().split(/\s+/); return p[p.length - 1]; }
+  function cap(s) { return s.charAt(0).toUpperCase() + s.slice(1); }
+  function pastSiteVisit(l) { return l.stage === 'Quote Sent' || l.stage === 'Won' || (l.stage === 'Lost' && !!l.quoteAmount); }
+  function timeSaved() {
+    var jobs = state.leads.filter(pastSiteVisit).length, se = state.searches || 0;
+    return { jobs: jobs, searches: se, min: 30 * (jobs + se) };
+  }
+  function lastTouch(l) { var a = l.activity; return a && a.length ? a[a.length - 1].t : l.createdAt; }
 
   /* ------------------------------------------------------------------ *
    * Seed data (relative to now so stale flags always work)
@@ -240,7 +263,10 @@
         var ts = l.firstContactAt + 35 * 60e3;
         act(l, 'visit', 'Site visit scheduled for ' + fmtDateLong(vd), ts);
         mv('Site Visit', ts + 60e3);
-        if (o.visitAgo > 0 && o.visitNote) act(l, 'note', 'Site visit: ' + o.visitNote, vd + 75 * 60e3);
+        if (o.sv) {
+          l.siteVisit = Object.assign({ at: vd + 75 * 60e3, by: r.to }, o.sv);
+          act(l, 'clipboard', 'Site visit notes saved: ' + svSummary(l.siteVisit), vd + 75 * 60e3);
+        } else if (o.visitAgo > 0 && o.visitNote) act(l, 'note', 'Site visit: ' + o.visitNote, vd + 75 * 60e3);
       }
       if (o.quoteAgo != null) {
         var tq = now - o.quoteAgo * D;
@@ -261,6 +287,13 @@
       }
       (o.extra || []).forEach(function (e) { act(l, e[1], e[2], now - e[0] * H); });
       l.stage = cur;
+      // Linked systems (mock): CompanyCam photos, Realtime Landscaping design, QuickBooks
+      l.photos = o.photos != null ? o.photos : (o.visitAgo != null && o.visitAgo > 0 ? 6 + (leads.length * 5) % 9 : 0);
+      l.design = !!o.design;
+      if (o.est) {
+        l.qb = { est: o.est, estStatus: cur === 'Won' ? 'Accepted' : cur === 'Lost' ? 'Declined' : 'Pending', estAt: l.quoteSentAt };
+        if (o.inv) { l.qb.inv = o.inv; l.qb.invStatus = o.invStatus || 'Open'; act(l, 'qb', 'Invoice #' + o.inv + ' created in QuickBooks Online', l.closedAt + 2 * H); }
+      }
       l.activity.sort(function (a, b) { return a.t - b.t; });
       leads.push(l);
     }
@@ -280,9 +313,9 @@
       desc: 'Saw your post about spring cleanups. Beds need edging and mulch, and two of our burning bushes died over the winter.' });
 
     // ---- Contacted (3)
-    mk({ name: 'Dale Moshier', phone: '(315) 555-0124', email: 'dmoshier@example.com', town: 'Watertown', address: 'Ten Eyck St', ago: 72, contactH: 2,
+    mk({ name: 'Dale Moshier', phone: '(315) 555-0124', email: 'dmoshier@example.com', town: 'Watertown', address: 'Ten Eyck St', ago: 72, contactH: 2, visitAgo: 0, photos: 2,
       types: ['Retaining Wall'], budget: '$7.5k–$15k', timeline: 'Summer 2027', source: 'Angi',
-      call: 'Spoke with Dale. Wants block, not timber. Prefers a Saturday visit.',
+      call: 'Spoke with Dale. Wants block, not timber. Sent two photos of the old wall.',
       desc: 'Old railroad-tie wall along the driveway is failing. Want to replace with block, about 60 ft long and 3 ft high.' });
     mk({ name: 'Linda Hirschey', phone: '(315) 555-0171', email: 'linda.hirschey@example.com', town: 'Copenhagen', address: 'Mechanic St', ago: 50, contactH: 4,
       types: ['Memorial Garden'], budget: '$2.5k–$7.5k', timeline: 'Spring 2027', source: 'Referral', refBy: 'a past customer (Joan P.)',
@@ -294,7 +327,8 @@
       desc: 'Spring cleanup for a 1-acre lot. Beds edged and mulched, plus some winter damage on the shrubs.' });
 
     // ---- Site Visit (3)
-    mk({ name: 'Jessica Lehman', phone: '(315) 555-0158', email: 'jess.lehman@example.com', town: 'Lowville', address: 'Dayan St', ago: 9 * 24, contactH: 3, visitAgo: 3,
+    mk({ name: 'Jessica Kowalski', phone: '(315) 555-0158', email: 'jess.kowalski@example.com', town: 'Lowville', address: 'Dayan St', ago: 9 * 24, contactH: 3, visitAgo: 3, photos: 12, design: true,
+      sv: { sqft: 520, linft: 64, conditions: { Slope: 'Gentle', Drainage: 'Fair', Sun: 'Full sun', Access: 'Tight' }, materials: ['Belgard pavers', 'Wall block', 'Mulch', 'Plants'], notes: 'Likes the bluestone look, so show Belgard Mega-Arbel. Raised beds along the south fence. Gate is 6 ft, skid steer only through the side yard. Downspout drains toward the patio area.', photoCount: 12 },
       types: ['Patio / Hardscape', 'Garden & Perennial Design'], budget: '$15k–$30k', timeline: 'Spring 2027', source: 'Website', heard: 'Facebook',
       call: 'Walked through ideas on the phone. Booked a site visit.',
       visitNote: 'Measured backyard, about 520 sq ft. Likes the bluestone look. Raised beds along the south fence.',
@@ -314,25 +348,26 @@
       call: 'Has a steep backyard. Wants usable space for grandkids.',
       visitNote: 'Two-tier design with a 32 in wall and steps. Discussed Belgard vs. natural stone.',
       quote: 28500, quoteDesc: 'tiered patio, retaining wall & steps',
-      notes: 'Wife prefers gray tones. Asked whether we can phase the work over two seasons.',
+      notes: 'Wife prefers gray tones. Asked whether we can phase the work over two seasons.', photos: 18, design: true, est: 1043,
+      sv: { sqft: 610, linft: 48, conditions: { Slope: 'Steep', Drainage: 'Poor', Sun: 'Part shade', Access: 'Easy' }, materials: ['Belgard pavers', 'Wall block', 'Topsoil'], notes: 'Two tiers. 32 in wall with steps down to the yard. Needs drainage pipe behind the wall. Grandkids play area on the lower tier.', photoCount: 18 },
       desc: 'Tiered patio on a slope behind the house. Needs a retaining wall and steps down to the yard.' });
     mk({ name: 'Heather Fox', phone: '(315) 555-0193', email: 'hfox@example.com', town: 'Harrisville', address: 'Pine St', ago: 20 * 24, contactH: 5, visitAgo: 14, quoteAgo: 9,
       types: ['Hydroseeding / New Lawn'], budget: '$2.5k–$7.5k', timeline: 'Summer 2027', source: 'Angi',
       call: 'New build, house finished in October. Wants lawn in before the July 4th party.',
       visitNote: 'About 0.75 acre of bare fill. Needs topsoil in two low spots.',
-      quote: 3800, quoteDesc: 'grade, topsoil & hydroseed',
+      quote: 3800, quoteDesc: 'grade, topsoil & hydroseed', est: 1044,
       desc: 'New build with about 0.75 acre of bare dirt to grade and seed.' });
     mk({ name: 'Jeff Schantz', phone: '(315) 555-0102', email: 'jschantz@example.com', town: 'Copenhagen', address: 'Deer River Rd', ago: 10 * 24, contactH: 3, visitAgo: 6, quoteAgo: 3,
       types: ['Garden & Perennial Design', 'Trees & Shrubs'], budget: '$7.5k–$15k', timeline: 'Spring 2027', source: 'Facebook',
       call: 'Messaged first, then called. Wants low-maintenance plantings.',
       visitNote: 'Front yard faces west. Suggested two serviceberries and a long perennial border.',
-      quote: 9450, quoteDesc: 'front landscape plan & install',
+      quote: 9450, quoteDesc: 'front landscape plan & install', est: 1045, design: true,
       desc: 'Full front landscape for our new house: beds, a couple of ornamental trees, and stone edging.' });
     mk({ name: 'Amanda Rice', phone: '(315) 555-0115', email: 'amanda.rice@example.com', town: 'Carthage', address: 'Bridge St', ago: 8 * 24, contactH: 1, visitAgo: 5, quoteAgo: 2,
       types: ['Patio / Hardscape'], budget: '$7.5k–$15k', timeline: 'Summer 2027', source: 'Website', heard: 'Google',
       call: 'Quick call. Wants something that matches the stone on the chimney.',
       visitNote: 'Walkway is about 45 ft. Room for a small 10x12 sitting area by the garden.',
-      quote: 12600, quoteDesc: 'paver walkway & sitting area',
+      quote: 12600, quoteDesc: 'paver walkway & sitting area', est: 1046, design: true,
       desc: 'Walkway from the driveway to the front door in pavers, plus a small sitting area.' });
 
     // ---- Won (3)
@@ -340,20 +375,20 @@
       types: ['Patio / Hardscape'], budget: '$7.5k–$15k', timeline: 'Spring 2027', source: 'Referral', refBy: 'a friend from church',
       call: 'Ready to book. Wants it done before graduation party in June.',
       visitNote: 'Measured 380 sq ft. Chose Belgard pavers in Bella.',
-      quote: 14200, quoteDesc: 'Belgard paver patio',
+      quote: 14200, quoteDesc: 'Belgard paver patio', est: 1039, inv: 2214, invStatus: 'Deposit paid', design: true, photos: 22,
       notes: 'Install pencilled in for first week of May. Deposit received.',
       desc: 'Belgard paver patio off the back slider, room for a table and grill.' });
     mk({ name: 'Joan Peck', phone: '(315) 555-0184', email: 'joan.peck@example.com', town: 'Croghan', address: 'Belfort Rd', ago: 40 * 24, contactH: 1, visitAgo: 34, quoteAgo: 30, wonAgo: 25,
       types: ['Memorial Garden'], budget: '$2.5k–$7.5k', timeline: 'Spring 2027', source: 'Walk-in',
       call: 'Came in to the garden center. Very kind. Wants a place to sit.',
       visitNote: 'Corner of the yard under the maple. Bench, hydrangeas, a small stone path.',
-      quote: 6900, quoteDesc: 'memorial garden with bench',
+      quote: 6900, quoteDesc: 'memorial garden with bench', est: 1040, design: true,
       desc: 'Memorial garden for my son with a bench and a little stone path.' });
     mk({ name: 'Nate Farney', phone: '(315) 555-0131', email: 'nfarney@example.com', town: 'Castorland', address: 'Rt 410', ago: 70 * 24, contactH: 3, visitAgo: 62, quoteAgo: 55, wonAgo: 40,
       types: ['Hydroseeding / New Lawn'], budget: '$15k–$30k', timeline: 'ASAP', source: 'Phone',
       call: 'Builder referred him. Big lot, wants it right the first time.',
       visitNote: '2.1 acres. Needs finish grading around the foundation and drive.',
-      quote: 18750, quoteDesc: 'hydroseed & grading, new build',
+      quote: 18750, quoteDesc: 'hydroseed & grading, new build', est: 1036,
       desc: 'Hydroseed and finish grading for our new build. Builder is done in a few weeks.' });
 
     // ---- Lost (1)
@@ -361,11 +396,12 @@
       types: ['Retaining Wall'], budget: '$7.5k–$15k', timeline: 'Fall 2027', source: 'Angi',
       call: 'Wall is bowing near the garage. Not urgent yet.',
       visitNote: 'About 40 ft, 4 ft high. Needs drainage behind it.',
-      quote: 11000, quoteDesc: 'block retaining wall with drainage',
+      quote: 11000, quoteDesc: 'block retaining wall with drainage', est: 1038,
       notes: 'Pushing to 2028 because of a roof project. Check back next fall.',
       desc: 'Retaining wall by the garage is bowing. Want to replace it before it gets worse.' });
 
-    return { version: 1, seededAt: now, leads: leads };
+    // Time saved: 30 min per job past site visit + 30 min per search. 8 seeded jobs + 74 searches = 41 hrs.
+    return { version: 2, seededAt: now, leads: leads, searches: 74, nextEst: 1047, nextInv: 2215 };
   }
 
   /* ------------------------------------------------------------------ *
@@ -447,7 +483,7 @@
     var r = routeName();
     if (!/^#\/(board|request|commercial)$/.test(location.hash)) { history.replaceState(null, '', '#/board'); }
     currentRoute = r;
-    closeDrawer(true);
+    closeDrawer(true); closeSV(); closeSearch();
     $$('.nav-link').forEach(function (a) {
       var on = a.getAttribute('data-nav') === r;
       a.className = 'nav-link whitespace-nowrap px-3 py-1.5 rounded-lg text-sm font-semibold transition ' + (on ? 'bg-forest text-white shadow-soft' : 'text-ink/70 hover:bg-ink/5');
@@ -489,7 +525,15 @@
             '<a href="#/request" class="h-10 px-3.5 rounded-xl bg-forest text-white text-sm font-semibold shadow-soft hover:bg-forest/90 flex items-center gap-1.5"><span class="text-lg leading-none">+</span> New request</a>' +
           '</div>' +
         '</div>' +
-        '<div id="metrics" class="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-3 mb-4"></div>' +
+        '<div class="flex flex-wrap items-center gap-2 mb-3">' +
+          '<div class="inline-flex items-center rounded-xl border border-ink/10 bg-white shadow-sm p-1">' +
+            '<button id="myday-toggle" class="h-8 px-3 rounded-lg text-sm font-semibold flex items-center gap-1.5 transition ' + (myDay.on ? 'bg-forest text-white' : 'text-ink/70 hover:bg-ink/5') + '">☀️ My Day: ' + STAFF[myDay.who].first + '</button>' +
+            '<select id="myday-who" class="h-8 ml-1 rounded-lg bg-transparent text-xs font-semibold text-ink/60 px-1 focus:outline-none">' + STAFF_ORDER.map(function (k) { return '<option value="' + k + '"' + (myDay.who === k ? ' selected' : '') + '>' + STAFF[k].first + '</option>'; }).join('') + '</select>' +
+          '</div>' +
+          '<span class="text-xs text-ink/45">' + (myDay.on ? 'Today\'s visits, quotes due and overdue follow-ups for ' + STAFF[myDay.who].first + '.' : 'Turn on to see one person\'s day.') + '</span>' +
+        '</div>' +
+        '<div id="myday" class="mb-4"></div>' +
+        '<div id="metrics" class="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3 mb-4"></div>' +
         '<div class="flex flex-wrap items-center gap-2 mb-4 bg-white/70 border border-ink/10 rounded-2xl p-2 shadow-sm">' +
           '<div class="relative flex-1 min-w-[200px]">' +
             '<svg class="w-4 h-4 absolute left-3 top-3 text-ink/40" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M8 4a4 4 0 100 8 4 4 0 000-8zM2 8a6 6 0 1110.89 3.476l4.817 4.817a1 1 0 01-1.414 1.414l-4.816-4.816A6 6 0 012 8z" clip-rule="evenodd"/></svg>' +
@@ -517,6 +561,9 @@
     $('#f-src').addEventListener('change', function (e) { filters.source = e.target.value; updateBoard(); });
     $('#f-att').addEventListener('change', function (e) { filters.attention = e.target.checked; updateBoard(); });
     $('#f-clear').addEventListener('click', function () { filters = { q: '', est: '', type: '', source: '', attention: false }; renderBoard(); });
+    $('#myday-toggle').addEventListener('click', function () { myDay.on = !myDay.on; renderBoard(); });
+    $('#myday-who').addEventListener('change', function (e) { myDay.who = e.target.value; myDay.on = true; renderBoard(); });
+    $('#myday').addEventListener('click', function (e) { var r = e.target.closest('[data-open]'); if (r) openDrawer(r.getAttribute('data-open')); });
 
     // Routing popover
     $('#routing-btn').addEventListener('click', function (e) { e.stopPropagation(); $('#routing-pop').classList.toggle('hidden'); });
@@ -560,13 +607,46 @@
 
     updateBoard();
 
+    if (pendingOpen) { var po = pendingOpen; pendingOpen = null; setTimeout(function () { openDrawer(po); }, 60); }
     if (flashId) {
       var fl = getLead(flashId); flashId = null;
       if (fl) setTimeout(function () { announceLead(fl); pulseCard(fl.id); }, 250);
     }
   }
 
-  var dragId = null;
+  var dragId = null, pendingOpen = null;
+  var myDay = { on: true, who: 'derek' };
+  function myDayLists(who) {
+    var today = startOfDay(Date.now()), now = Date.now();
+    var L = state.leads.filter(function (l) { return l.estimator === who; });
+    return {
+      visits: L.filter(function (l) { return l.visitDate && startOfDay(parseISO(l.visitDate)) === today && STAGES.indexOf(l.stage) <= 2; }),
+      quotes: L.filter(function (l) { var s = stale(l, now); return s && s.label === 'Quote due'; }),
+      follow: L.filter(function (l) { var s = stale(l, now); return s && (s.label === 'Follow up' || s.label === 'Call now'); })
+    };
+  }
+  function updateMyDay() {
+    var box = $('#myday'); if (!box) return;
+    if (!myDay.on) { box.innerHTML = ''; return; }
+    var m = myDayLists(myDay.who);
+    function list(title, icon, tone, items, sub) {
+      return '<div class="bg-white rounded-2xl border border-ink/10 shadow-soft p-3.5">' +
+        '<div class="flex items-center justify-between mb-2"><div class="flex items-center gap-2 font-bold text-sm"><span>' + icon + '</span>' + title + '</div>' +
+        '<span class="text-[11px] font-bold rounded-full px-2 py-[1px] ' + (items.length ? tone : 'bg-ink/5 text-ink/40') + '">' + items.length + '</span></div>' +
+        (items.length ? items.map(function (l) {
+          return '<button data-open="' + l.id + '" class="w-full text-left flex items-center gap-2.5 px-2 py-2 rounded-xl hover:bg-cream transition">' +
+            '<div class="min-w-0 flex-1"><div class="text-sm font-semibold truncate">' + esc(l.name) + ' <span class="font-normal text-ink/50">· ' + esc(l.town) + '</span></div>' +
+            '<div class="text-xs text-ink/55 truncate">' + sub(l) + '</div></div><span class="text-ink/30">›</span></button>';
+        }).join('') : '<div class="text-xs text-ink/40 px-2 py-3">Nothing here. Nice.</div>') + '</div>';
+    }
+    var h = new Date().getHours();
+    box.innerHTML = '<div class="text-sm font-semibold text-forest mb-2">' + (h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening') + ', ' + STAFF[myDay.who].first + '. Here\'s your day.</div>' +
+      '<div class="grid md:grid-cols-3 gap-3">' +
+      list('Site visits today', '📍', 'bg-amber-100 text-amber-800', m.visits, function (l) { return esc((l.address ? l.address + ', ' : '') + l.town) + ' · ' + esc(TYPE_SHORT[l.types[0]]); }) +
+      list('Quotes due', '📝', 'bg-amber-100 text-amber-800', m.quotes, function (l) { return 'Visited ' + fmtDate(parseISO(l.visitDate)) + ' · ' + esc(projectNoun(l.types)); }) +
+      list('Follow-ups overdue', '⏰', 'bg-clay/15 text-clay', m.follow, function (l) { var s = stale(l); return '<b class="' + (s.kind === 'red' ? 'text-[#B9462B]' : 'text-amber-700') + '">' + s.label + '</b> · ' + esc(s.why); }) +
+      '</div>';
+  }
   function moveByDrag(id, to) {
     var l = getLead(id); if (!l || l.stage === to) return;
     setStage(l, to, 'dragged on board');
@@ -622,7 +702,7 @@
     var att = L.filter(function (l) { return stale(l, now); }).length;
     return { newWeek: newWeek, avgResp: avgResp, respN: resp.length, openVal: openVal, openN: open.length, winRate: closed.length ? won.length / closed.length : null, won: won.length, closedN: closed.length, wonVal: wonVal, att: att };
   }
-  function fmtHours(h) { if (h == null) return '—'; if (h < 1) return Math.max(1, Math.round(h * 60)) + 'm'; return h.toFixed(1) + 'h'; }
+  function fmtHours(h) { if (h == null) return 'n/a'; if (h < 1) return Math.max(1, Math.round(h * 60)) + 'm'; return h.toFixed(1) + 'h'; }
 
   function updateBoard() {
     var m = metrics();
@@ -633,12 +713,18 @@
         '<div class="mt-1.5 text-xs text-ink/55">' + sub + '</div></div>';
     }
     var attOn = filters.attention;
+    var ts = timeSaved(), hrs = ts.min / 60;
+    updateMyDay();
     $('#metrics').innerHTML =
       tile('New this week', m.newWeek, 'inquiries in the last 7 days') +
       tile('Avg. first response', fmtHours(m.avgResp), 'created → first call, ' + m.respN + ' leads') +
       tile('Open pipeline', moneyK(m.openVal), m.openN + ' open leads · quotes or budget midpoints') +
-      tile('Win rate (90 days)', m.winRate == null ? '—' : Math.round(m.winRate * 100) + '%', m.won + ' won of ' + m.closedN + ' decided · ' + moneyK(m.wonVal) + ' booked') +
-      '<button id="att-tile" class="col-span-2 md:col-span-1 text-left rounded-2xl border-2 shadow-soft p-4 transition ' + (attOn ? 'bg-clay text-white border-clay' : 'bg-white border-clay/50 hover:bg-clay/5') + '">' +
+      tile('Win rate (90 days)', m.winRate == null ? 'n/a' : Math.round(m.winRate * 100) + '%', m.won + ' won of ' + m.closedN + ' decided · ' + moneyK(m.wonVal) + ' booked') +
+      '<div class="rounded-2xl shadow-soft p-4 bg-forest text-white">' +
+        '<div class="text-[11px] font-semibold uppercase tracking-wider text-white/75">Time saved this season</div>' +
+        '<div class="mt-1 text-[28px] leading-none font-extrabold tracking-tight">' + (hrs % 1 ? hrs.toFixed(1) : hrs) + ' hrs</div>' +
+        '<div class="mt-1.5 text-xs text-white/75">' + ts.jobs + ' jobs past site visit + ' + ts.searches + ' searches, 30 min each</div></div>' +
+      '<button id="att-tile" class="text-left rounded-2xl border-2 shadow-soft p-4 transition ' + (attOn ? 'bg-clay text-white border-clay' : 'bg-white border-clay/50 hover:bg-clay/5') + '">' +
         '<div class="flex items-center justify-between"><div class="text-[11px] font-semibold uppercase tracking-wider ' + (attOn ? 'text-white/85' : 'text-clay') + '">Needs attention</div>' +
         (m.att ? '<span class="relative flex w-2.5 h-2.5"><span class="dot-ping absolute inline-flex h-full w-full rounded-full ' + (attOn ? 'bg-white' : 'bg-clay') + '"></span><span class="relative inline-flex rounded-full w-2.5 h-2.5 ' + (attOn ? 'bg-white' : 'bg-clay') + '"></span></span>' : '') + '</div>' +
         '<div class="mt-1 text-[28px] leading-none font-extrabold tracking-tight ' + (attOn ? 'text-white' : 'text-clay') + '">' + m.att + '</div>' +
@@ -707,13 +793,69 @@
    * Lead drawer
    * ------------------------------------------------------------------ */
   var drawerId = null;
-  var drawerUI = { panel: null, draft: '', copied: false };
+  var drawerUI = { panel: null, draft: '', copied: false, lines: null };
+  function defaultLines(l) {
+    var v = l.siteVisit, lines = [];
+    if (l.lineItems && l.lineItems.length) return l.lineItems.map(function (x) { return { item: x.item, qty: x.qty, price: x.price }; });
+    if (v) {
+      var sq = +v.sqft || 0, lf = +v.linft || 0;
+      (v.materials || []).forEach(function (m) {
+        if (m === 'Belgard pavers' && sq) lines.push({ item: 'Belgard pavers, installed (sq ft)', qty: sq, price: 22 });
+        else if (m === 'Wall block' && lf) lines.push({ item: 'Wall block, installed (linear ft)', qty: lf, price: 65 });
+        else if (m === 'Mulch') lines.push({ item: 'Mulch (cu yd)', qty: Math.max(2, Math.ceil(sq / 150)), price: 55 });
+        else if (m === 'Topsoil') lines.push({ item: 'Topsoil (cu yd)', qty: Math.max(3, Math.ceil(sq / 100)), price: 48 });
+        else if (m === 'Plants') lines.push({ item: 'Plants & shrubs', qty: 12, price: 45 });
+      });
+      if (sq) lines.push({ item: 'Excavation & base prep (sq ft)', qty: sq, price: 6 });
+    }
+    if (!lines.length) lines.push({ item: cap(projectNoun(l.types)) + ', design & install', qty: 1, price: l.quoteAmount || value(l) || 5000 });
+    return lines;
+  }
+  function linesTotal(lines) { return (lines || []).reduce(function (a, x) { return a + (+x.qty || 0) * (+x.price || 0); }, 0); }
+  function linkedTiles(l) {
+    var folder = 'Residential/2027/' + lastName(l.name) + ' - ' + l.town;
+    var thumbs = '';
+    for (var i = 0; i < Math.min(4, l.photos || 0); i++) thumbs += '<span class="w-7 h-7 rounded-md" style="background:linear-gradient(135deg,' + ['#6E8F4E,#3F5E2E', '#8B7B5E,#5E5140', '#7FA36B,#4C8C4A', '#A08C6A,#6B5B43'][i] + ')"></span>';
+    var qb = l.qb;
+    var tiles = [
+      { app: 'OneDrive', icon: '📁', bg: '#E8F1FB', fg: '#0F5DA8', title: 'OneDrive folder', body: '<span class="font-mono text-[11px] break-all">' + esc(folder) + '</span>', cta: 'Open folder' },
+      { app: 'CompanyCam', icon: '📷', bg: '#FDECE6', fg: '#B8452A', title: 'CompanyCam project', body: l.photos ? '<div class="flex gap-1 mb-1">' + thumbs + '</div>' + l.photos + ' photos' : 'No photos yet', cta: l.photos ? 'View photos' : 'Add photos' },
+      { app: 'Realtime Landscaping', icon: '🧭', bg: '#EEF6EC', fg: '#1F4D2B', title: 'Realtime Landscaping', body: l.design ? 'Design v2 · 3D model ready' : 'No design yet', cta: l.design ? '▶ Watch walkthrough' : 'Start design' },
+      { app: 'QuickBooks Online', icon: '🧾', bg: '#EAF6E6', fg: '#2B7A1F', title: 'QuickBooks', body: qb && qb.est ? 'Estimate #' + qb.est + ' · ' + qb.estStatus + (qb.inv ? '<br>Invoice #' + qb.inv + ' · ' + qb.invStatus : '') : qb && qb.inv ? 'Invoice #' + qb.inv + ' · ' + qb.invStatus : 'No estimate yet', cta: qb ? (qb.inv ? 'Open invoice' : 'Open estimate') : 'Not synced' }
+    ];
+    return '<div class="grid grid-cols-2 gap-2">' + tiles.map(function (t) {
+      return '<button data-link="' + esc(t.app) + '" class="text-left rounded-xl border border-ink/10 bg-white p-3 hover:border-leaf/60 hover:shadow-soft transition">' +
+        '<div class="flex items-center gap-2 mb-1.5"><span class="w-6 h-6 rounded-md grid place-items-center text-[13px]" style="background:' + t.bg + '">' + t.icon + '</span><span class="text-xs font-bold" style="color:' + t.fg + '">' + t.title + '</span></div>' +
+        '<div class="text-xs text-ink/70 leading-snug min-h-[30px]">' + t.body + '</div>' +
+        '<div class="text-[11px] font-semibold text-forest mt-1.5">' + t.cta + ' ↗</div></button>';
+    }).join('') + '</div>';
+  }
+  function svCard(l) {
+    var v = l.siteVisit; if (!v) return '';
+    var who = STAFF[v.by] || STAFF[l.estimator];
+    return '<div class="bg-white rounded-2xl border border-leaf/40 p-4 shadow-sm">' +
+      '<div class="flex items-center justify-between mb-3"><div class="text-[11px] font-semibold uppercase tracking-wider text-forest">📋 Site visit notes</div>' +
+      '<button data-act="sv" class="text-xs font-semibold text-forest hover:underline">Edit</button></div>' +
+      '<div class="text-xs text-ink/50 -mt-2 mb-3">' + fmtDateLong(v.at) + ' · ' + esc(who ? who.name : '') + '</div>' +
+      '<div class="grid grid-cols-2 gap-2 mb-3">' +
+        '<div class="rounded-xl bg-cream/70 p-2.5"><div class="text-[10px] font-semibold uppercase tracking-wider text-ink/45">Area</div><div class="text-lg font-extrabold">' + (v.sqft || 0) + ' <span class="text-xs font-semibold text-ink/50">sq ft</span></div></div>' +
+        '<div class="rounded-xl bg-cream/70 p-2.5"><div class="text-[10px] font-semibold uppercase tracking-wider text-ink/45">Length</div><div class="text-lg font-extrabold">' + (v.linft || 0) + ' <span class="text-xs font-semibold text-ink/50">linear ft</span></div></div>' +
+      '</div>' +
+      '<div class="flex flex-wrap gap-1.5 mb-2">' + SV_CONDITIONS.filter(function (c) { return v.conditions && v.conditions[c[0]]; }).map(function (c) {
+        var bad = /Steep|Poor|Hand-carry|Tight/.test(v.conditions[c[0]]);
+        return '<span class="text-[11px] rounded-md px-2 py-0.5 font-semibold ' + (bad ? 'bg-amber-50 text-amber-800 border border-amber-200' : 'bg-ink/5 text-ink/70') + '">' + c[1] + ': ' + esc(v.conditions[c[0]]) + '</span>';
+      }).join('') + '</div>' +
+      (v.materials && v.materials.length ? '<div class="flex flex-wrap gap-1.5 mb-2">' + v.materials.map(function (m) { return '<span class="text-[11px] rounded-md px-2 py-0.5 font-semibold bg-leaf/10 text-forest">' + esc(m) + '</span>'; }).join('') + '</div>' : '') +
+      (v.notes ? '<p class="text-sm text-ink/80 leading-relaxed">' + esc(v.notes) + '</p>' : '') +
+      (v.photoCount ? '<div class="text-[11px] text-ink/50 mt-2">📷 ' + v.photoCount + ' photos synced to CompanyCam</div>' : '') +
+      '</div>';
+  }
 
   function openDrawer(id, panel) {
     var l = getLead(id); if (!l) return;
     var isNew = !drawerId;
     drawerId = id;
-    drawerUI = { panel: panel || null, draft: '', copied: false };
+    drawerUI = { panel: panel || null, draft: '', copied: false, lines: panel === 'quote' ? defaultLines(l) : null };
     if (isNew) {
       $('#drawer-root').innerHTML =
         '<div class="fixed inset-0 z-40">' +
@@ -763,7 +905,7 @@
     return '';
   }
 
-  var ACT_ICON = { created: ['✦', '#3E6E8C'], routed: ['➜', '#1F4D2B'], score: ['★', '#C9A227'], stage: ['⇄', '#7A6BA8'], call: ['☎', '#4C8C4A'], visit: ['📅', '#C9A227'], quote: ['$', '#C8693E'], won: ['✓', '#4C8C4A'], lost: ['✕', '#8A8F8B'], note: ['✎', '#5B6B60'], assign: ['👤', '#3E6E8C'] };
+  var ACT_ICON = { created: ['✦', '#3E6E8C'], routed: ['➜', '#1F4D2B'], score: ['★', '#C9A227'], stage: ['⇄', '#7A6BA8'], call: ['☎', '#4C8C4A'], visit: ['📅', '#C9A227'], quote: ['$', '#C8693E'], won: ['✓', '#4C8C4A'], lost: ['✕', '#8A8F8B'], note: ['✎', '#5B6B60'], assign: ['👤', '#3E6E8C'], clipboard: ['📋', '#1F4D2B'], qb: ['Q', '#2B7A1F'] };
 
   function renderDrawer(resetScroll) {
     var l = getLead(drawerId); var panel = $('#drawer-panel');
@@ -791,11 +933,26 @@
         '<button data-act="visit-save" class="h-10 px-4 rounded-lg bg-forest text-white text-sm font-semibold">Schedule</button>' +
         '<button data-act="panel-close" class="h-10 px-3 rounded-lg text-sm text-ink/60">Cancel</button></div>';
     } else if (ui.panel === 'quote') {
-      actPanel = '<div class="mt-2 p-3 rounded-xl bg-white border border-leaf/40 flex flex-wrap items-end gap-2">' +
-        '<label class="flex-1 min-w-[160px]"><span class="block text-xs font-semibold text-ink/55 mb-1">Quote amount</span>' +
-        '<div class="relative"><span class="absolute left-3 top-2.5 text-sm text-ink/50">$</span><input id="in-quote" type="number" inputmode="decimal" min="0" step="50" placeholder="18400" value="' + (l.quoteAmount || '') + '" class="w-full h-10 rounded-lg border border-ink/15 pl-6 pr-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-leaf/40"></div></label>' +
-        '<button data-act="quote-save" class="h-10 px-4 rounded-lg bg-forest text-white text-sm font-semibold">Mark quote sent</button>' +
-        '<button data-act="panel-close" class="h-10 px-3 rounded-lg text-sm text-ink/60">Cancel</button></div>';
+      var lines = ui.lines || (ui.lines = defaultLines(l));
+      actPanel = '<div class="mt-2 p-3 rounded-xl bg-white border border-leaf/40">' +
+        '<div class="flex items-center justify-between mb-2"><span class="text-xs font-bold text-forest">Quote line items</span>' + (l.siteVisit ? '<span class="text-[11px] text-ink/45">Pre-filled from site visit notes</span>' : '') + '</div>' +
+        '<div class="grid grid-cols-[1fr_52px_70px_72px_20px] gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-ink/45 px-0.5 mb-1"><span>Item</span><span>Qty</span><span>Unit $</span><span class="text-right">Total</span><span></span></div>' +
+        '<div id="lines">' + lines.map(function (x, i) {
+          var ic = 'h-9 rounded-lg border border-ink/15 px-2 text-sm w-full min-w-0 focus:outline-none focus:ring-2 focus:ring-leaf/40';
+          return '<div class="grid grid-cols-[1fr_52px_70px_72px_20px] gap-1.5 items-center mb-1.5" data-line="' + i + '">' +
+            '<input data-f="item" value="' + esc(x.item) + '" class="' + ic + '">' +
+            '<input data-f="qty" type="number" inputmode="decimal" min="0" value="' + esc(x.qty) + '" class="' + ic + ' px-1.5">' +
+            '<input data-f="price" type="number" inputmode="decimal" min="0" step="0.01" value="' + esc(x.price) + '" class="' + ic + ' px-1.5">' +
+            '<span data-lt class="text-sm font-semibold text-right tabular-nums">' + money((+x.qty || 0) * (+x.price || 0)) + '</span>' +
+            '<button data-act="line-del" data-i="' + i + '" class="text-ink/35 hover:text-clay text-lg leading-none" aria-label="Remove line">×</button></div>';
+        }).join('') + '</div>' +
+        '<div class="flex items-center justify-between mt-1 pt-2 border-t border-ink/10">' +
+          '<button data-act="line-add" class="text-xs font-semibold text-forest hover:underline">+ Add line</button>' +
+          '<div class="text-sm">Total <b id="lines-total" class="text-lg tabular-nums ml-1">' + money(linesTotal(lines)) + '</b></div></div>' +
+        '<div class="flex flex-wrap gap-2 mt-3">' +
+          '<button data-act="quote-qb" class="flex-1 h-10 px-4 rounded-lg text-white text-sm font-semibold shadow-soft" style="background:#2B7A1F">🧾 Send to QuickBooks</button>' +
+          '<button data-act="quote-save" class="h-10 px-3 rounded-lg border border-ink/15 text-sm font-semibold text-ink/70">Mark sent only</button>' +
+          '<button data-act="panel-close" class="h-10 px-3 rounded-lg text-sm text-ink/60">Cancel</button></div></div>';
     } else if (ui.panel === 'lost') {
       actPanel = '<div class="mt-2 p-3 rounded-xl bg-white border border-ink/20 flex flex-wrap items-end gap-2">' +
         '<label class="flex-1 min-w-[160px]"><span class="block text-xs font-semibold text-ink/55 mb-1">Why was it lost?</span>' +
@@ -851,9 +1008,18 @@
           '</div>' +
         '</div>' +
 
+        // Job hub
+        '<div>' +
+          '<div class="flex items-center justify-between mb-2"><div class="text-[11px] font-semibold uppercase tracking-wider text-ink/45">Linked · everything about this job</div><span class="text-[10px] text-ink/40">Mock links</span></div>' +
+          linkedTiles(l) +
+        '</div>' +
         // Quick actions
         '<div>' +
           '<div class="text-[11px] font-semibold uppercase tracking-wider text-ink/45 mb-2">Quick actions</div>' +
+          '<div class="flex flex-col sm:flex-row gap-2 mb-2">' +
+            '<button data-act="sv" class="flex-1 h-11 rounded-xl bg-leaf text-white text-sm font-bold shadow-soft hover:bg-leaf/90 flex items-center justify-center gap-2">📋 ' + (l.siteVisit ? 'Edit site visit notes' : 'Start site visit') + '</button>' +
+            (l.stage === 'Won' && !(l.qb && l.qb.inv) ? '<button data-act="invoice" class="flex-1 h-11 rounded-xl text-white text-sm font-bold shadow-soft flex items-center justify-center gap-2" style="background:#2B7A1F">🧾 Convert to invoice</button>' : '') +
+          '</div>' +
           '<div class="grid grid-cols-2 sm:grid-cols-3 gap-2">' +
             btn('call', 'Log call', '☎') +
             btn('visit', 'Site visit', '📅', { active: ui.panel === 'visit' }) +
@@ -864,6 +1030,7 @@
           '</div>' + actPanel +
         '</div>' +
 
+        svCard(l) +
         // Draft follow-up
         (ui.draft ? '<div class="bg-white rounded-2xl border border-leaf/40 p-3.5 shadow-sm">' +
           '<div class="flex items-center justify-between mb-2"><div class="text-[11px] font-semibold uppercase tracking-wider text-forest">Draft follow-up · ' + l.stage + ' template</div>' +
@@ -886,8 +1053,8 @@
           '<div class="flex flex-wrap gap-1.5 mb-3">' + typeChips(l.types) + '</div>' +
           (l.description ? '<p class="text-sm text-ink/80 leading-relaxed bg-cream/60 rounded-xl p-3 mb-2">“' + esc(l.description) + '”</p>' : '') +
           '<dl class="divide-y divide-ink/5">' +
-            row('Budget', esc(l.budget || '—')) +
-            row('Timeline', esc(l.timeline || '—')) +
+            row('Budget', esc(l.budget || 'n/a')) +
+            row('Timeline', esc(l.timeline || 'n/a')) +
             (l.visitDate ? row('Site visit', fmtDateLong(parseISO(l.visitDate))) : '') +
             (l.quoteAmount ? row('Quote', '<b>' + money(l.quoteAmount) + '</b>' + (l.quoteSentAt ? ' <span class="text-ink/45">· sent ' + fmtDate(l.quoteSentAt) + '</span>' : '')) : '') +
             (l.lostReason ? row('Lost reason', esc(l.lostReason)) : '') +
@@ -911,14 +1078,17 @@
 
     // Bind
     panel.onclick = function (e) {
+      var lk = e.target.closest && e.target.closest('[data-link]');
+      if (lk) { toast('Opens in <b>' + esc(lk.getAttribute('data-link')) + '</b>', { ms: 2200 }); return; }
       var b = e.target.closest && e.target.closest('[data-act]'); if (!b) return;
+      if (b.getAttribute('data-act') === 'line-del') { drawerUI.lines.splice(+b.getAttribute('data-i'), 1); if (!drawerUI.lines.length) drawerUI.lines.push({ item: '', qty: 1, price: 0 }); renderDrawer(); return; }
       drawerAction(l, b.getAttribute('data-act'));
     };
     $('#in-assign').addEventListener('change', function (e) {
       var to = e.target.value; if (to === l.estimator) return;
       var from = STAFF[l.estimator];
       l.estimator = to;
-      act(l, 'assign', 'Reassigned from ' + (from ? from.name : '—') + ' to ' + STAFF[to].name);
+      act(l, 'assign', 'Reassigned from ' + (from ? from.name : 'n/a') + ' to ' + STAFF[to].name);
       if (drawerUI.draft) drawerUI.draft = followUp(l);
       commit();
     });
@@ -943,7 +1113,14 @@
       } else { save(); }
     });
     var dt = $('#draft-text'); if (dt) dt.addEventListener('input', function () { drawerUI.draft = dt.value; drawerUI.copied = false; });
-    if (ui.panel === 'quote') { var iq = $('#in-quote'); if (iq) setTimeout(function () { iq.focus(); }, 300); }
+    var lb = $('#lines');
+    if (lb) lb.addEventListener('input', function (e) {
+      var rowEl = e.target.closest('[data-line]'); if (!rowEl) return;
+      var x = drawerUI.lines[+rowEl.getAttribute('data-line')]; var f = e.target.getAttribute('data-f');
+      x[f] = f === 'item' ? e.target.value : parseFloat(e.target.value) || 0;
+      rowEl.querySelector('[data-lt]').textContent = money((+x.qty || 0) * (+x.price || 0));
+      $('#lines-total').textContent = money(linesTotal(drawerUI.lines));
+    });
   }
   function updateBoardIfVisible() { if (currentRoute === 'board') updateBoard(); }
 
@@ -960,7 +1137,16 @@
         commit(); toast('Call logged for <b>' + esc(shortName(l.name)) + '</b>', { ms: 2500 });
         return;
       case 'visit': drawerUI.panel = drawerUI.panel === 'visit' ? null : 'visit'; renderDrawer(); return;
-      case 'quote': drawerUI.panel = drawerUI.panel === 'quote' ? null : 'quote'; renderDrawer(); return;
+      case 'quote': drawerUI.panel = drawerUI.panel === 'quote' ? null : 'quote'; drawerUI.lines = defaultLines(l); renderDrawer(); return;
+      case 'line-add': drawerUI.lines.push({ item: '', qty: 1, price: 0 }); renderDrawer(); var li = $$('#lines [data-f="item"]'); if (li.length) li[li.length - 1].focus(); return;
+      case 'sv': openSV(l); return;
+      case 'invoice':
+        l.qb = l.qb || {};
+        l.qb.inv = state.nextInv || 2215; state.nextInv = l.qb.inv + 1; l.qb.invStatus = 'Open';
+        if (l.qb.est) l.qb.estStatus = 'Accepted';
+        act(l, 'qb', 'Invoice #' + l.qb.inv + ' created in QuickBooks Online' + (l.quoteAmount ? ' (' + money(l.quoteAmount) + ')' : ''), now);
+        commit(); toast('🧾 <b>Invoice #' + l.qb.inv + '</b> created in QuickBooks Online', { ms: 3500 });
+        return;
       case 'lost': drawerUI.panel = drawerUI.panel === 'lost' ? null : 'lost'; renderDrawer(); return;
       case 'visit-save':
         var v = $('#in-visit').value; if (!v) return;
@@ -970,16 +1156,27 @@
         drawerUI.panel = null; if (drawerUI.draft) drawerUI.draft = followUp(l);
         commit(); return;
       case 'quote-save':
-        var q = parseFloat(String($('#in-quote').value).replace(/[^\d.]/g, ''));
-        if (!q || q <= 0) { $('#in-quote').classList.add('ring-2', 'ring-clay'); $('#in-quote').focus(); return; }
-        l.quoteAmount = Math.round(q); l.quoteSentAt = now;
-        act(l, 'quote', 'Quote sent: ' + money(l.quoteAmount), now);
+      case 'quote-qb':
+        var tot = linesTotal(drawerUI.lines);
+        if (!tot || tot <= 0) { var tt = $('#lines-total'); if (tt) tt.classList.add('text-clay'); return; }
+        l.lineItems = drawerUI.lines.filter(function (x) { return (+x.qty || 0) * (+x.price || 0) > 0 || x.item; });
+        l.quoteAmount = Math.round(tot); l.quoteSentAt = now;
+        act(l, 'quote', 'Quote sent: ' + money(l.quoteAmount) + ' (' + l.lineItems.length + ' line items)', now);
         if (l.stage !== 'Quote Sent') setStage(l, 'Quote Sent', 'quote sent');
-        drawerUI.panel = null; if (drawerUI.draft) drawerUI.draft = followUp(l);
+        if (a === 'quote-qb') {
+          var upd = !!(l.qb && l.qb.est);
+          l.qb = l.qb || {};
+          if (!upd) { l.qb.est = state.nextEst || 1047; state.nextEst = l.qb.est + 1; }
+          l.qb.estStatus = 'Pending'; l.qb.estAt = now;
+          act(l, 'qb', 'Estimate #' + l.qb.est + (upd ? ' updated' : ' created') + ' in QuickBooks Online', now + 1);
+          toast('🧾 <b>Estimate #' + l.qb.est + '</b> ' + (upd ? 'updated' : 'created') + ' in QuickBooks Online', { ms: 3500 });
+        }
+        drawerUI.panel = null; drawerUI.lines = null; if (drawerUI.draft) drawerUI.draft = followUp(l);
         commit(); return;
       case 'won':
         if (l.stage === 'Won') return;
         act(l, 'won', 'Marked won' + (l.quoteAmount ? ' at ' + money(l.quoteAmount) : ''), now);
+        if (l.qb && l.qb.est) l.qb.estStatus = 'Accepted';
         setStage(l, 'Won', 'deal closed');
         drawerUI.panel = null; if (drawerUI.draft) drawerUI.draft = followUp(l);
         commit(); toast('🎉 <b>' + esc(shortName(l.name)) + '</b> marked won' + (l.quoteAmount ? ' · ' + money(l.quoteAmount) : ''), { ms: 3000 });
@@ -1233,6 +1430,187 @@
   }
 
   /* ------------------------------------------------------------------ *
+   * Digital clipboard: site visit form
+   * ------------------------------------------------------------------ */
+  var sv = null; // { id, draft, urls }
+  function openSV(l) {
+    var prev = l.siteVisit || {};
+    sv = { id: l.id, urls: [], draft: { sqft: prev.sqft || '', linft: prev.linft || '', conditions: Object.assign({}, prev.conditions || {}), materials: (prev.materials || []).slice(), notes: prev.notes || '' } };
+    var d = sv.draft;
+    var ic = 'w-full h-12 rounded-xl border border-ink/15 bg-white px-3.5 text-base focus:outline-none focus:ring-2 focus:ring-leaf/40';
+    var root = document.createElement('div');
+    root.id = 'sv-root'; root.className = 'fixed inset-0 z-[55] flex sm:items-center sm:justify-center';
+    root.innerHTML = '<div class="absolute inset-0 bg-ink/40" data-sv-close></div>' +
+      '<div class="relative bg-cream w-full sm:max-w-lg h-full sm:h-auto sm:max-h-[92vh] sm:rounded-3xl shadow-2xl flex flex-col toast-in overflow-hidden">' +
+        '<div class="px-5 pt-5 pb-4 bg-forest text-white flex items-start justify-between gap-3">' +
+          '<div class="min-w-0"><div class="text-[11px] font-bold uppercase tracking-wider text-white/70">📋 Digital clipboard · site visit</div>' +
+          '<div class="text-lg font-extrabold truncate">' + esc(l.name) + '</div><div class="text-sm text-white/75 truncate">' + esc((l.address ? l.address + ', ' : '') + l.town) + ' · ' + esc(projectNoun(l.types)) + '</div></div>' +
+          '<button data-sv-close class="w-9 h-9 shrink-0 rounded-full hover:bg-white/10 text-2xl leading-none" aria-label="Close">×</button></div>' +
+        '<div class="flex-1 overflow-y-auto scroll-thin p-5 space-y-6">' +
+          '<div><div class="text-sm font-bold mb-2">Measurements</div><div class="grid grid-cols-2 gap-3">' +
+            '<label><span class="block text-xs font-semibold text-ink/55 mb-1">Area (sq ft)</span><input id="sv-sqft" type="number" inputmode="decimal" min="0" value="' + esc(d.sqft) + '" placeholder="400" class="' + ic + '"></label>' +
+            '<label><span class="block text-xs font-semibold text-ink/55 mb-1">Length (linear ft)</span><input id="sv-linft" type="number" inputmode="decimal" min="0" value="' + esc(d.linft) + '" placeholder="60" class="' + ic + '"></label>' +
+          '</div></div>' +
+          '<div><div class="text-sm font-bold mb-2">Site conditions</div><div class="space-y-3">' + SV_CONDITIONS.map(function (c) {
+            return '<div><div class="text-xs font-semibold text-ink/55 mb-1.5">' + c[1] + '</div><div class="flex flex-wrap gap-2">' + c[2].map(function (o) {
+              return '<button type="button" data-cond="' + c[0] + '" data-val="' + esc(o) + '" class="chip px-3.5 py-2 rounded-full border border-ink/15 bg-white text-sm font-medium text-ink/80' + (d.conditions[c[0]] === o ? ' chip-on' : '') + '">' + esc(o) + '</button>';
+            }).join('') + '</div></div>';
+          }).join('') + '</div></div>' +
+          '<div><div class="text-sm font-bold mb-2">Materials</div><div class="flex flex-wrap gap-2">' + MATERIALS.map(function (m) {
+            return '<button type="button" data-mat="' + esc(m) + '" class="chip px-3.5 py-2 rounded-full border border-ink/15 bg-white text-sm font-medium text-ink/80' + (d.materials.indexOf(m) !== -1 ? ' chip-on' : '') + '">' + esc(m) + '</button>';
+          }).join('') + '</div></div>' +
+          '<div><div class="text-sm font-bold mb-2">Notes</div><textarea id="sv-notes" rows="4" placeholder="Gate width, downspouts, what the customer liked..." class="w-full rounded-xl border border-ink/15 bg-white p-3.5 text-base focus:outline-none focus:ring-2 focus:ring-leaf/40">' + esc(d.notes) + '</textarea></div>' +
+          '<div><div class="text-sm font-bold mb-2">Photos</div>' +
+            '<label for="sv-photo" class="flex items-center justify-center gap-2 h-12 rounded-xl border-2 border-dashed border-ink/15 bg-white cursor-pointer hover:border-leaf text-sm font-semibold text-forest">📷 Add photos</label>' +
+            '<input id="sv-photo" type="file" accept="image/*" multiple class="sr-only">' +
+            '<div id="sv-thumbs" class="grid grid-cols-4 gap-2 mt-2"></div>' +
+            '<div class="text-[11px] text-ink/45 mt-1">Preview only in this demo. In the real version they sync to CompanyCam.</div></div>' +
+        '</div>' +
+        '<div class="p-4 border-t border-ink/10 bg-white flex gap-2">' +
+          '<button data-sv-close class="h-12 px-4 rounded-xl border border-ink/15 font-semibold text-ink/70">Cancel</button>' +
+          '<button id="sv-save" class="flex-1 h-12 rounded-xl bg-forest text-white font-bold shadow-soft hover:bg-forest/90">Save site visit</button></div>' +
+      '</div>';
+    document.body.appendChild(root);
+    root.addEventListener('click', function (e) {
+      if (e.target.closest('[data-sv-close]')) { closeSV(); return; }
+      var c = e.target.closest('[data-cond]');
+      if (c) {
+        var k = c.getAttribute('data-cond'), v = c.getAttribute('data-val');
+        d.conditions[k] = d.conditions[k] === v ? '' : v;
+        $$('[data-cond="' + k + '"]', root).forEach(function (b) { b.classList.toggle('chip-on', d.conditions[k] === b.getAttribute('data-val')); });
+        return;
+      }
+      var m = e.target.closest('[data-mat]');
+      if (m) {
+        var mv = m.getAttribute('data-mat'), i = d.materials.indexOf(mv);
+        if (i === -1) d.materials.push(mv); else d.materials.splice(i, 1);
+        m.classList.toggle('chip-on', i === -1);
+      }
+    });
+    $('#sv-photo').addEventListener('change', function (e) {
+      Array.prototype.forEach.call(e.target.files || [], function (f) { sv.urls.push(URL.createObjectURL(f)); });
+      $('#sv-thumbs').innerHTML = sv.urls.map(function (u) { return '<img src="' + u + '" alt="" class="w-full aspect-square object-cover rounded-lg border border-ink/10">'; }).join('');
+      e.target.value = '';
+    });
+    $('#sv-save').addEventListener('click', function () {
+      var lead = getLead(sv.id); if (!lead) { closeSV(); return; }
+      var now = Date.now(), added = sv.urls.length;
+      lead.siteVisit = {
+        at: now, by: lead.estimator, sqft: parseFloat($('#sv-sqft').value) || 0, linft: parseFloat($('#sv-linft').value) || 0,
+        conditions: d.conditions, materials: d.materials, notes: $('#sv-notes').value.trim(),
+        photoCount: ((lead.siteVisit && lead.siteVisit.photoCount) || 0) + added
+      };
+      lead.photos = (lead.photos || 0) + added;
+      if (!lead.visitDate) lead.visitDate = isoDate(now);
+      if (STAGES.indexOf(lead.stage) < 2) setStage(lead, 'Site Visit', 'site visit completed');
+      act(lead, 'clipboard', 'Site visit notes saved: ' + svSummary(lead.siteVisit) + (added ? ' · ' + added + ' photos' : ''), now);
+      closeSV();
+      commit();
+      toast('📋 Site visit saved to <b>' + esc(shortName(lead.name)) + '</b>\'s job', { ms: 2800 });
+    });
+  }
+  function closeSV() {
+    var r = $('#sv-root'); if (r) r.remove();
+    if (sv) sv.urls.forEach(function (u) { try { URL.revokeObjectURL(u); } catch (e) {} });
+    sv = null;
+  }
+
+  /* ------------------------------------------------------------------ *
+   * Search everything (Ctrl/Cmd+K)
+   * ------------------------------------------------------------------ */
+  var searchOpen = false, searchSel = 0, searchRes = [];
+  function reEsc(s) { return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }
+  function hl(text, toks) {
+    var h = esc(text);
+    if (!toks.length) return h;
+    return h.replace(new RegExp('(' + toks.map(function (t) { return reEsc(esc(t)); }).join('|') + ')', 'gi'), '<mark class="bg-amber-200/70 text-ink rounded px-0.5">$1</mark>');
+  }
+  function snippet(text, toks) {
+    var low = text.toLowerCase(), at = -1;
+    toks.forEach(function (t) { var i = low.indexOf(t); if (i !== -1 && (at === -1 || i < at)) at = i; });
+    if (text.length <= 90 || at < 30) return text.slice(0, 90) + (text.length > 90 ? '...' : '');
+    return '...' + text.slice(at - 30, at + 60) + (at + 60 < text.length ? '...' : '');
+  }
+  function searchFields(l) {
+    return [['Name', l.name], ['Town', l.town], ['Address', l.address], ['Project', (l.types || []).join(', ')], ['Notes', l.notes],
+      ['Site visit', l.siteVisit ? (l.siteVisit.notes || '') + ' ' + (l.siteVisit.materials || []).join(', ') : ''], ['Description', l.description],
+      ['Phone', l.phone], ['Estimator', (STAFF[l.estimator] || {}).name], ['QuickBooks', l.qb ? 'Estimate #' + (l.qb.est || '') + (l.qb.inv ? ' Invoice #' + l.qb.inv : '') : '']];
+  }
+  function doSearch(q) {
+    var t0 = performance.now();
+    var toks = q.toLowerCase().split(/\s+/).filter(Boolean), res = [];
+    if (!toks.length) {
+      res = state.leads.slice().sort(function (a, b) { return lastTouch(b) - lastTouch(a); }).slice(0, 7).map(function (l) { return { l: l, f: null, sc: 0 }; });
+    } else {
+      state.leads.forEach(function (l) {
+        var fs = searchFields(l), all = fs.map(function (f) { return f[1] || ''; }).join(' ').toLowerCase();
+        for (var i = 0; i < toks.length; i++) if (all.indexOf(toks[i]) === -1) return;
+        var best = null, sc = 0;
+        fs.forEach(function (f, i) { var v = String(f[1] || '').toLowerCase(); if (toks.some(function (t) { return v.indexOf(t) !== -1; })) { sc += 10 - i; if (!best) best = f; } });
+        res.push({ l: l, f: best, sc: sc });
+      });
+      res.sort(function (a, b) { return b.sc - a.sc || b.l.createdAt - a.l.createdAt; });
+    }
+    return { res: res, secs: (performance.now() - t0) / 1000, toks: toks };
+  }
+  function openSearch() {
+    if (searchOpen) { var si = $('#search-input'); if (si) si.select(); return; }
+    searchOpen = true;
+    var root = document.createElement('div');
+    root.id = 'search-root'; root.className = 'fixed inset-0 z-[60]';
+    root.innerHTML = '<div class="absolute inset-0 bg-ink/40" data-close></div>' +
+      '<div class="relative mx-auto mt-[6vh] sm:mt-[12vh] w-[min(94vw,640px)] bg-white rounded-2xl shadow-lift border border-ink/10 overflow-hidden toast-in">' +
+        '<div class="flex items-center gap-3 px-4 border-b border-ink/10">' +
+          '<svg class="w-5 h-5 text-leaf shrink-0" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M8 4a4 4 0 100 8 4 4 0 000-8zM2 8a6 6 0 1110.89 3.476l4.817 4.817a1 1 0 01-1.414 1.414l-4.816-4.816A6 6 0 012 8z" clip-rule="evenodd"/></svg>' +
+          '<input id="search-input" autocomplete="off" spellcheck="false" placeholder="Name, town, address, project, notes..." class="flex-1 min-w-0 h-14 text-base bg-transparent focus:outline-none">' +
+          '<button data-close class="text-[11px] font-semibold text-ink/45 border border-ink/15 rounded-md px-1.5 h-5">esc</button></div>' +
+        '<div id="search-meta" class="px-4 py-2 text-[11px] font-semibold text-ink/50 bg-cream/70 flex items-center justify-between gap-2"></div>' +
+        '<div id="search-list" class="max-h-[60vh] overflow-y-auto scroll-thin p-2"></div></div>';
+    document.body.appendChild(root);
+    root.addEventListener('click', function (e) {
+      if (e.target.closest('[data-close]')) { closeSearch(); return; }
+      var it = e.target.closest('[data-res]'); if (it) pickResult(it.getAttribute('data-res'));
+    });
+    var inp = $('#search-input');
+    inp.addEventListener('input', function () { searchSel = 0; runSearch(); });
+    inp.addEventListener('keydown', function (e) {
+      if (e.key === 'ArrowDown') { e.preventDefault(); searchSel = Math.min(searchRes.length - 1, searchSel + 1); drawResults(); }
+      else if (e.key === 'ArrowUp') { e.preventDefault(); searchSel = Math.max(0, searchSel - 1); drawResults(); }
+      else if (e.key === 'Enter') { e.preventDefault(); if (searchRes[searchSel]) pickResult(searchRes[searchSel].l.id); }
+    });
+    searchSel = 0; runSearch();
+    inp.focus();
+  }
+  var lastSearch = null;
+  function runSearch() { lastSearch = doSearch($('#search-input').value); searchRes = lastSearch.res; drawResults(); }
+  function drawResults() {
+    var r = lastSearch, toks = r.toks, meta = $('#search-meta'), list = $('#search-list');
+    if (!meta) return;
+    meta.innerHTML = toks.length
+      ? '<span>' + r.res.length + (r.res.length === 1 ? ' job' : ' jobs') + ' found</span><span class="text-leaf">⚡ Found in ' + Math.max(r.secs, 0.001).toFixed(3) + 's</span>'
+      : '<span>Recent jobs</span><span>Searches names, towns, addresses, project types, notes and site visits</span>';
+    if (!r.res.length) { list.innerHTML = '<div class="text-sm text-ink/50 text-center py-8">No jobs match "' + esc($('#search-input').value) + '"</div>'; return; }
+    list.innerHTML = r.res.map(function (x, i) {
+      var l = x.l, f = x.f;
+      var extra = f && ['Name', 'Town', 'Address', 'Project'].indexOf(f[0]) === -1 ? '<div class="text-xs text-ink/70 mt-0.5 truncate"><span class="font-semibold text-ink/45">' + f[0] + ':</span> ' + hl(snippet(String(f[1]), toks), toks) + '</div>' : '';
+      return '<button data-res="' + l.id + '" class="w-full text-left flex items-center gap-3 p-2.5 rounded-xl transition ' + (i === searchSel ? 'bg-leaf/10 ring-1 ring-leaf/30' : 'hover:bg-cream') + '">' +
+        avatar(l.estimator, 'md') +
+        '<div class="flex-1 min-w-0"><div class="flex items-center gap-2"><span class="font-semibold text-sm truncate">' + hl(l.name, toks) + '</span>' +
+        '<span class="shrink-0 inline-flex items-center gap-1 text-[10.5px] font-bold text-ink/55"><span class="w-1.5 h-1.5 rounded-full" style="background:' + STAGE_DOT[l.stage] + '"></span>' + l.stage + '</span></div>' +
+        '<div class="text-xs text-ink/55 truncate">' + hl((l.address ? l.address + ', ' : '') + l.town, toks) + ' · ' + hl(l.types.map(function (t) { return TYPE_SHORT[t]; }).join(', '), toks) + '</div>' + extra + '</div>' +
+        '<span class="text-ink/30 text-xs">' + (i === searchSel ? '↵' : '') + '</span></button>';
+    }).join('');
+    var sel = list.children[searchSel]; if (sel && sel.scrollIntoView) sel.scrollIntoView({ block: 'nearest' });
+  }
+  function closeSearch() { var r = $('#search-root'); if (r) r.remove(); searchOpen = false; }
+  function pickResult(id) {
+    closeSearch();
+    if (lastSearch && lastSearch.toks.length) { state.searches = (state.searches || 0) + 1; save(); }
+    if (currentRoute === 'board') { updateBoard(); openDrawer(id); }
+    else { pendingOpen = id; location.hash = '#/board'; }
+  }
+
+  /* ------------------------------------------------------------------ *
    * Cross-tab live updates
    * ------------------------------------------------------------------ */
   window.addEventListener('storage', function (e) {
@@ -1247,7 +1625,7 @@
     if (currentRoute === 'board') updateBoard();
     if (drawerId) {
       if (!getLead(drawerId)) closeDrawer(true);
-      else if (!(document.activeElement && /^(in-notes|draft-text|in-quote|in-visit)$/.test(document.activeElement.id))) renderDrawer();
+      else if (!(document.activeElement && /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName) && $('#drawer-panel').contains(document.activeElement))) renderDrawer();
     }
     if (isReset) { toast('Demo data was reset in another tab', { ms: 2500 }); return; }
     added.forEach(function (l, i) {
@@ -1267,7 +1645,13 @@
     toast('Demo reset · 18 sample leads restored', { ms: 2500 });
   });
   document.addEventListener('click', function () { var p = $('#routing-pop'); if (p) p.classList.add('hidden'); });
+  $('#search-open').addEventListener('click', function (e) { e.stopPropagation(); openSearch(); });
+  try { if (/Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent)) $('#kbd-hint').textContent = '⌘K'; } catch (e) {}
   document.addEventListener('keydown', function (e) {
+    if ((e.metaKey || e.ctrlKey) && (e.key === 'k' || e.key === 'K')) { e.preventDefault(); openSearch(); return; }
+    if (e.key === '/' && !searchOpen && !/^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement || {}).tagName || '')) { e.preventDefault(); openSearch(); return; }
+    if (e.key === 'Escape' && searchOpen) { closeSearch(); return; }
+    if (e.key === 'Escape' && sv) { closeSV(); return; }
     if (e.key === 'Escape') { var p = $('#routing-pop'); if (p && !p.classList.contains('hidden')) { p.classList.add('hidden'); return; } if (drawerId) closeDrawer(); }
   });
   window.addEventListener('hashchange', render);
